@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let window = WindowState()
     private lazy var climb = ClimbWindow(model: model) { [weak self] in self?.open($0) }
     private lazy var mini = MiniWindow(model: model) { [weak self] in self?.open($0) }
+    private lazy var card = BreakCardWindow(model: model) { [weak self] in self?.open($0) }
     private lazy var stats = StatsWindow(model: model)
     private var hotkey: Hotkey?
     private var clickMonitor: Any?
@@ -17,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     init(model: AppModel) { self.model = model }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = EditMenu.make()
         let controller = NSHostingController(rootView: MainView(model: model, window: window, openClimb: { [weak self] in self?.open(.largeView) },
                                                                   openStats: { [weak self] in self?.open(.statistics) },
                                                                   toggleMini: { [weak self] in self?.mini.toggle() }))
@@ -31,13 +33,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
         model.onChange = { [weak self] in self?.updateItem() }
-        model.onSegmentEnd = { [weak self] in
+        model.onCard = { [weak self] kind in
             self?.window.question = nil
             self?.climb.dropQuestion()
             self?.mini.dropQuestion()
-            self?.showPopover()
+            self?.card.show(kind)
         }
-        model.onArrival = { [weak self] in self?.climb.show(takingFocus: false) }
         hotkey = Hotkey { [weak self] in MainActor.assumeIsolated { self?.hotkeyPressed() } }
 
         let workspace = NSWorkspace.shared.notificationCenter
@@ -127,11 +128,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func updateItem() {
         guard let button = item.button else { return }
         let phase = model.clock.phase
-        button.image = MenuIcon.image(filled: phase == .studying)
+        // During a break a tent stands in the place of the mountain, with the minutes that are left.
+        button.image = phase == .onBreak || phase == .breakOver ? MenuIcon.tent : MenuIcon.image(filled: phase == .studying)
         button.imagePosition = .imageLeading
-        button.title = model.isRunning && model.alwaysShowTime
+        button.title = phase == .onBreak || phase == .studying && model.alwaysShowTime && !model.clock.isExtra
             ? " \(Int((model.clock.remaining(now: model.now) / 60).rounded(.up)))m"
-            : model.minutesLate > 0 ? " +\(model.minutesLate)m" : ""
+            : model.clock.isExtra && model.alwaysShowTime ? " +\(Int(model.clock.studied(now: model.now) / 60))m" : model.minutesLate > 0 ? " +\(model.minutesLate)m" : ""
         switch phase {
         case .idle: button.toolTip = "Farpoint"
         case .studying: button.toolTip = "Studying, \(model.minutesLeft)"
@@ -144,6 +146,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
 /// A mountain with the trail to its top. While studying, the mountain is full.
 enum MenuIcon {
+    static let tent: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            let tent = NSBezierPath()
+            tent.move(to: NSPoint(x: 7.8, y: 16.2))
+            tent.line(to: NSPoint(x: 16.6, y: 2.6))
+            tent.line(to: NSPoint(x: 1.4, y: 2.6))
+            tent.line(to: NSPoint(x: 10.2, y: 16.2))
+            tent.lineWidth = 1.4
+            tent.lineJoinStyle = .round
+            tent.lineCapStyle = .round
+            let door = NSBezierPath()
+            door.move(to: NSPoint(x: 9, y: 9))
+            door.line(to: NSPoint(x: 12.2, y: 2.6))
+            door.line(to: NSPoint(x: 5.8, y: 2.6))
+            door.close()
+            NSColor.black.set()
+            tent.stroke()
+            door.fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
     static func image(filled: Bool) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             let mountain = NSBezierPath()

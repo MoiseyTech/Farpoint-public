@@ -11,7 +11,8 @@ A quiet study timer for the Mac menu bar. You press once and study. Instead of a
 ## Why it is different
 
 - **One press.** No subjects to choose. Only a new journey asks you to confirm.
-- **Made for coming back.** Returning from a break is the hard part, so it takes one press on the menu bar icon. If you are late, the icon shows by how much.
+- **Made for coming back.** Returning from a break is the hard part, so it takes one press on the menu bar icon. A card in the middle of the screen tells when a break begins and asks when it is over. If you are late, it shows by how much, and you can close it at any time.
+- **Room for a little more.** When the journey is over you can keep studying. The extra time counts up and has its own color in the statistics.
 - **The time is hidden** until you point at the picture.
 - **The goal is earned.** A journey can have 1 to 8 sessions, and only all of them together reach the end.
 - **Never quite the same.** 214 places in shuffled order, each journey at different hours of the day.
@@ -42,18 +43,19 @@ The name of an icon shows in the window while the mouse is on it.
 
 | | |
 |---|---|
-| Mountain in the menu bar | Opens the window. After a break, one press continues studying |
+| Mountain in the menu bar | Opens the window. During a break it is a tent with the minutes left, and after it one press continues studying |
 | `⌃⌥T` | Starts or continues from any app |
 | Circles under the picture | How many sessions the journey has. Choose before the first one |
 | `Break` | Pauses in the middle of a session and keeps the minutes that are left |
 | `i` | The clock times of every session and break ahead |
 | `Done` / `Finish` | Ends early. If your work is done, the session counts, with only the time you studied |
+| `Keep studying` | Extra time after the journey is over. `Done` ends it |
 | Pencil and phone icons | A few words, or a count, for the statistics |
 | Two windows on the picture | A small window that stays in front of all others. Drag it anywhere, drag an edge to resize it |
 | Bars icon | Opens the statistics window, with the export of a week, two weeks, a month or any days |
 | `places` | The places you have reached |
 | Arrows on the picture | The large view, which can also fill the screen |
-| Gear | Length of study and breaks, showing the time always, opening with the Mac, and quitting |
+| Gear | Length of study and breaks, showing the time always, the question about extra time, opening with the Mac, and quitting |
 
 A day with at least 25 minutes counts towards the streak, and one missed day a week does not break it. The [full guide](docs/GUIDE.md) (in Hebrew) explains every rule.
 

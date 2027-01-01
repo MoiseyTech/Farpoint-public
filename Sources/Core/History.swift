@@ -56,7 +56,7 @@ struct History {
     // MARK: Days and breaks
 
     struct Span: Equatable {
-        enum Kind { case study, planned, chosen, late }
+        enum Kind { case study, extra, planned, chosen, late }
         var start: Date, end: Date
         var kind: Kind
         /// The session was finished this long before its end.
@@ -87,13 +87,25 @@ struct History {
     /// Everything that began on a day, in order.
     func spans(on day: Date) -> [Span] {
         let hours = hours(of: day)
-        let study = sessions.map { Span(start: $0.start, end: $0.start + $0.seconds, kind: .study, early: $0.early) }
+        let study = sessions.map { Span(start: $0.start, end: $0.start + $0.seconds, kind: $0.extra == true ? .extra : .study, early: $0.early) }
         let rest = breaks.flatMap { rest -> [Span] in
             let due = rest.start + rest.planned, end = rest.start + rest.taken
             let break_ = Span(start: rest.start, end: min(due, end), kind: rest.byChoice ? .chosen : .planned)
             return rest.late > Self.tolerance ? [break_, Span(start: due, end: end, kind: .late)] : [break_]
         }
         return (study + rest).filter { hours.contains($0.start) }.sorted { $0.start < $1.start }
+    }
+
+    /// What was studied on a day after its journey was over. It is a part of the total.
+    func extra(on day: Date) -> TimeInterval {
+        let hours = hours(of: day)
+        return sessions.filter { $0.extra == true && hours.contains($0.start) }.reduce(0) { $0 + $1.seconds }
+    }
+
+    /// How long studying waited after the breaks of a day.
+    func late(on day: Date) -> TimeInterval {
+        let hours = hours(of: day)
+        return breaks.filter { hours.contains($0.start) && $0.late > Self.tolerance }.reduce(0) { $0 + $1.late }
     }
 
     func phone(on day: Date) -> [Moment] { let hours = hours(of: day); return phone.filter { hours.contains($0.at) } }

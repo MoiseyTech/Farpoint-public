@@ -137,6 +137,8 @@ struct SoftButton: ButtonStyle {
 /// How far along, in fine lines. The ones that are done are lit.
 struct FineBar: View {
     let done: Double
+    /// Goes on in the color of extra time up to here.
+    var more = 0.0
     var color = StatsView.Mark.study
     var height = 16.0
 
@@ -144,9 +146,10 @@ struct FineBar: View {
         Canvas { context, size in
             let count = Int((size.width + 2) / 4)
             for n in 0..<count {
-                let isDone = (Double(n) + 0.5) / Double(count) <= done
+                let at = (Double(n) + 0.5) / Double(count)
+                let paint = at <= done ? color : at <= more ? StatsView.Mark.extra : .white.opacity(0.16)
                 context.fill(Path(roundedRect: CGRect(x: Double(n) * 4, y: 0, width: 2, height: size.height), cornerRadius: 1),
-                             with: .color(isDone ? color : .white.opacity(0.16)))
+                             with: .color(paint))
             }
         }
         .frame(height: height)

@@ -32,7 +32,7 @@ final class WindowState: ObservableObject {
             return model.startStudy()
         }
         // After an arrival, show where the next journey goes.
-        if model.journey.isFinished { model.previewPlace() }
+        if model.journey.isFinished { model.previewPlace(afterArrival: true) }
         question = .start
     }
 
@@ -165,7 +165,7 @@ struct MainView: View {
     private var buttons: some View {
         HStack(spacing: 8) {
             if model.clock.phase == .studying {
-                Button("Break", action: model.takeBreak).buttonStyle(WideButton())
+                if !model.clock.isExtra { Button("Break", action: model.takeBreak).buttonStyle(WideButton()) }
                 Button("Done") { window.pressDone(model) }.buttonStyle(WideButton())
                 if window.draftMoment == nil && model.scene == .journey { icons }
             } else {
@@ -173,6 +173,9 @@ struct MainView: View {
                     .buttonStyle(WideButton(prominent: true, accent: glow.accent))
                     // While a note is being written, Return saves the note.
                     .keyboardShortcut(window.draftMoment == nil ? .defaultAction : nil)
+                if model.canStudyExtra {
+                    Button("Keep studying", action: model.startExtra).buttonStyle(WideButton())
+                }
                 if model.clock.phase != .idle {
                     Button("Finish") { window.pressDone(model) }.buttonStyle(WideButton())
                 }
@@ -308,6 +311,7 @@ struct MainView: View {
     private var state: String? {
         guard model.scene == .journey else { return nil }
         let journey = model.journey
+        if model.clock.isExtra { return "Extra time, after the journey" }
         if journey.isFinished { return model.place.map { "\($0.name), \($0.place)" } }
         if let stop = model.restingAt, let place = model.place {
             let here = "\(place.stopTitle(stop, of: journey.segments)) · \(stop)/\(journey.segments), \(place.distance(at: journey.progress))"
@@ -408,6 +412,9 @@ struct SettingsView: View {
             number("Break", value: $model.breakMinutes, range: AppModel.breakRange, unit: "min", step: 5)
             Toggle("Always show the time", isOn: $model.alwaysShowTime)
                 .toggleStyle(SmallSwitch())
+            Toggle("Ask to keep studying", isOn: $model.offersExtra)
+                .toggleStyle(SmallSwitch())
+                .help("At the end of a journey, offer extra time")
             LoginToggle(login: model.login)
             HStack {
                 Text("Start from anywhere: ⌃⌥T").foregroundStyle(Look.second)

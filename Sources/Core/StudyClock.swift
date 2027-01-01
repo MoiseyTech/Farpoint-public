@@ -10,6 +10,10 @@ struct StudySession: Codable, Equatable {
     /// Which session of the journey it was, and of how many. Optional because files from before version 0.12 do not have it.
     var number: Int?
     var of: Int?
+    /// Studied after the journey was already over. Optional because files from before version 0.19 do not have it.
+    var extra: Bool?
+
+    var end: Date { start + seconds }
 }
 
 /// A break that is over, either because studying went on or because the day ended.
@@ -37,6 +41,8 @@ struct StudyClock {
     static let longGap: TimeInterval = 30 * 60
     /// This long after the end of a break, nobody is just late any more.
     static let longDelay: TimeInterval = 2 * 60 * 60
+    /// Extra time has no end of its own. This long without a word, nobody is there any more.
+    static let longestExtra: TimeInterval = 3 * 60 * 60
 
     private(set) var phase: Phase = .idle
     private(set) var length: TimeInterval = 0
@@ -47,9 +53,12 @@ struct StudyClock {
     private(set) var leftOver: TimeInterval?
     /// Study time in this session before such a break.
     private var beforeBreak: TimeInterval = 0
+    /// Studying on after the journey is over. It counts up, and only a press ends it.
+    private(set) var isExtra = false
 
     mutating func startStudy(now: Date, length: TimeInterval) {
         phase = .studying
+        isExtra = false
         self.length = leftOver ?? length
         if leftOver == nil { beforeBreak = 0 }
         leftOver = nil
@@ -57,9 +66,15 @@ struct StudyClock {
         sessionStart = now
     }
 
+    mutating func startExtra(now: Date) {
+        leftOver = nil
+        startStudy(now: now, length: Self.longestExtra)
+        isExtra = true
+    }
+
     /// A break in the middle of a session. Returns the study so far, to record.
     mutating func takeBreak(now: Date, length: TimeInterval) -> StudySession? {
-        guard phase == .studying else { return nil }
+        guard phase == .studying, !isExtra else { return nil }
         let session = currentSession(now: now)
         beforeBreak = studied(now: now)
         leftOver = max(1, remaining(now: now))
@@ -97,7 +112,7 @@ struct StudyClock {
     }
 
     func fraction(now: Date) -> Double {
-        guard phase == .studying, length > 0 else { return 0 }
+        guard phase == .studying, !isExtra, length > 0 else { return 0 }
         return min(1, max(0, 1 - remaining(now: now) / length))
     }
 
@@ -106,13 +121,13 @@ struct StudyClock {
         guard phase == .studying else { return nil }
         let seconds = length - remaining(now: now)
         guard seconds >= Self.shortestSession else { return nil }
-        return StudySession(start: sessionStart, seconds: seconds, completed: false)
+        return StudySession(start: sessionStart, seconds: seconds, completed: false, extra: isExtra ? true : nil)
     }
 
     /// The work is done before the time is. Records only the time that was studied.
     /// A break follows, or nothing when there is no break length.
     mutating func finishEarly(now: Date, breakLength: TimeInterval?) -> StudySession? {
-        guard phase == .studying else { return nil }
+        guard phase == .studying, !isExtra else { return nil }
         var session = currentSession(now: now)
         session?.early = remaining(now: now)
         if let breakLength { beginBreak(now: now, length: breakLength) } else { phase = .idle }
@@ -124,12 +139,15 @@ struct StudyClock {
         defer {
             phase = .idle
             leftOver = nil
+            isExtra = false
         }
         return currentSession(now: now)
     }
 
     mutating func tick(now: Date, breakLength: TimeInterval) -> Event? {
         switch phase {
+        case .studying where now >= endsAt && isExtra:
+            return stop(now: now).map { .studyEnded($0) }
         case .studying where now >= endsAt:
             let session = StudySession(start: sessionStart, seconds: length, completed: true)
             beginBreak(now: now, length: breakLength)

@@ -31,6 +31,15 @@ struct Sitting: Equatable, Identifiable {
 
     var id: Date { start }
     var studied: TimeInterval { sessions.reduce(0) { $0 + $1.seconds } }
+
+    /// The parts of a line of everything that was planned and studied: where the plan ends, and where the extra time does.
+    var parts: (plan: Double, all: Double) {
+        let whole = max(goal?.seconds ?? 0, studied)
+        return whole > 0 ? ((studied - extra) / whole, studied / whole) : (0, 0)
+    }
+
+    /// What was studied on top, after the journey was over.
+    var extra: TimeInterval { sessions.filter { $0.extra == true }.reduce(0) { $0 + $1.seconds } }
     var end: Date { max(sessions.map { $0.start + $0.seconds }.max() ?? start, notes.last?.moment.at ?? start) }
     /// When the studying itself ended.
     var studyEnd: Date { sessions.map { $0.start + $0.seconds }.max() ?? end }
@@ -50,6 +59,8 @@ struct Sitting: Equatable, Identifiable {
 struct Chapter: Equatable {
     enum Kind: Equatable {
         case session(number: Int, of: Int?)
+        /// Studying on after the journey was over.
+        case extra
         case rest(Rest)
         /// A break that is not over yet, or time before and after studying.
         case resting, outside
@@ -76,6 +87,10 @@ extension Sitting {
         let inside = breaks.filter(\.byChoice), between = breaks.filter { !$0.byChoice }
         for part in sessions.sorted(by: { $0.start < $1.start }) {
             let end = part.start + part.seconds, done = part.completed || part.early != nil
+            if part.extra == true {
+                all.append(Chapter(kind: .extra, start: part.start, end: end, studied: part.seconds, isDone: true))
+                continue
+            }
             if let last = all.last, !last.isDone, inside.contains(where: { $0.start >= last.end - 2 && $0.start <= part.start }),
                case .session(let number, _) = last.kind, part.number == nil || part.number == number {
                 all[all.count - 1].end = end
@@ -103,6 +118,12 @@ extension Sitting {
             var kind = Chapter.Kind.outside
             if case .rest(let rest) = event.kind, let i = all.lastIndex(where: { $0.start <= event.at && $0.studied > 0 }) {
                 all[i].end = max(all[i].end, event.at + rest.taken)
+                all[i].events.append(event)
+                continue
+            }
+            // Written after the last session, about all of it.
+            if case .note(let note) = event.kind, note.moment.state == .idle, note.moment.session != nil,
+               let i = all.lastIndex(where: { $0.start <= event.at && $0.studied > 0 }) {
                 all[i].events.append(event)
                 continue
             }

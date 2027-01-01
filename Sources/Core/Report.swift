@@ -32,7 +32,8 @@ struct Report {
         var lines = ["\(day(sitting.start)), \(time(sitting.start)) – \(time(sitting.end))"]
         if !sitting.sessions.isEmpty {
             let plan = sitting.goal.map { " of \(Self.duration($0.seconds)) planned" } ?? ""
-            lines.append("Studied \(Self.duration(sitting.studied))\(plan)." + (onlyNotes ? "" : " Phone: \(sitting.phone.count)."))
+            let extra = sitting.extra >= 60 ? " \(Self.duration(sitting.extra)) of it after the journey." : ""
+            lines.append("Studied \(Self.duration(sitting.studied))\(plan).\(extra)" + (onlyNotes ? "" : " Phone: \(sitting.phone.count)."))
         }
         for chapter in sitting.chapters {
             let events = chapter.events.filter { event in
@@ -59,6 +60,7 @@ struct Report {
         let hours = "\(time(chapter.start)) – \(time(chapter.end))"
         switch chapter.kind {
         case .session: return "\(chapter.name!), \(hours), studied \(Self.duration(chapter.studied))"
+        case .extra: return "Extra time, \(hours), studied \(Self.duration(chapter.studied))"
         case .rest(let rest):
             return "Break, \(hours), \(Self.duration(rest.taken))" + (rest.late > History.tolerance ? ", \(Self.duration(rest.late)) late" : "")
         case .resting: return "Break"

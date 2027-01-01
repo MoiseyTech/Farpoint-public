@@ -317,6 +317,33 @@ check(clock.studied(now: t0 + 45 * minute) == 40 * minute && clock.rested(now: t
 clock.startStudy(now: t0 + 50 * minute, length: 90 * minute)
 check(clock.studied(now: t0 + 60 * minute) == 50 * minute, "minutes into a session include those before a break")
 
+// Extra time
+clock = StudyClock()
+clock.startExtra(now: t0)
+check(clock.isExtra && clock.studied(now: t0 + 23 * minute) == 23 * minute && clock.fraction(now: t0 + 23 * minute) == 0, "extra time counts up and does not move the picture")
+check(clock.takeBreak(now: t0 + 23 * minute, length: 600) == nil && clock.finishEarly(now: t0 + 23 * minute, breakLength: 600) == nil && clock.phase == .studying, "it has no breaks and no end to finish before")
+check(clock.wake(now: t0 + 33 * minute, sleptAt: t0 + 23 * minute) == nil, "a short sleep does not end it")
+let more = clock.stop(now: t0 + 33 * minute)
+check(more == StudySession(start: t0, seconds: 23 * minute, completed: false, extra: true) && !clock.isExtra && clock.phase == .idle, "and is not studied time")
+clock.startExtra(now: t0)
+check(clock.tick(now: t0 + 181 * minute, breakLength: 600) == .studyEnded(StudySession(start: t0, seconds: 180 * minute, completed: false, extra: true)) && clock.phase == .idle, "forgotten extra time ends after three hours, without a break")
+clock.startStudy(now: t0, length: 60 * minute)
+check(!clock.isExtra && clock.remaining(now: t0) == 60 * minute, "the next session is a usual one")
+let longDay = History(sessions: [StudySession(start: t0, seconds: 60 * minute, completed: true, number: 1, of: 2), StudySession(start: t0 + 70 * minute, seconds: 60 * minute, completed: true, number: 2, of: 2),
+                                 StudySession(start: t0 + 131 * minute, seconds: 23 * minute, completed: false, extra: true)],
+                      breaks: [Rest(start: t0 + 60 * minute, planned: 300, taken: 600, byChoice: false, returned: true)],
+                      notes: [Note(moment: Moment(at: t0 + 155 * minute, state: .idle, session: 2, sessions: 2), text: "Done")], calendar: calendar)
+    .sittings(goals: [Goal(start: t0, seconds: 120 * minute, sessions: 2, reached: true)])
+check(longDay.count == 1 && longDay[0].studied == 143 * minute && longDay[0].extra == 23 * minute && longDay[0].result == .full, "two hours and 23 minutes are one evening")
+check(longDay[0].chapters.map(\.kind).last == .extra && longDay[0].chapters.count == 4 && longDay[0].chapters.last?.events.count == 1, "extra time has its own part, and the note after it is there")
+check(Report(locale: Locale(identifier: "en_GB"), timeZone: calendar.timeZone).text(longDay[0]).contains("23m of it after the journey"), "the export says so too")
+check(abs(longDay[0].parts.plan - 120.0 / 143) < 0.001 && longDay[0].parts.all == 1, "the line of the evening has its plan and then the extra")
+let half = Sitting(start: t0, goal: Goal(start: t0, seconds: 120 * minute, sessions: 2), sessions: [StudySession(start: t0, seconds: 60 * minute, completed: true)])
+check(half.parts.plan == 0.5 && half.parts.all == 0.5, "without extra time it ends where the study did")
+let busy = History(sessions: longDay[0].sessions, breaks: longDay[0].breaks, calendar: calendar)
+check(busy.spans(on: calendar.startOfDay(for: t0)).map(\.kind) == [.study, .planned, .late, .study, .extra] && busy.extra(on: t0) == 23 * minute && busy.total(on: t0) == 143 * minute, "extra time has its own colour in the week, and is part of the total")
+check(History(sessions: [], breaks: longDay[0].breaks, calendar: calendar).late(on: t0) == 300, "the delays of a day are added up")
+
 // Plan
 let plan = Plan(start: t0, sessions: 1...3, study: 90 * minute, rest: 15 * minute)
 check(plan.blocks.map(\.session) == [1, nil, 2, nil, 3] && plan.blocks[2].start == t0 + 105 * minute && plan.end == t0 + 300 * minute,

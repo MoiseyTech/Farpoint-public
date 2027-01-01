@@ -38,6 +38,8 @@ struct StatsView: View {
         static let study = color(0x257DE0, 0x338CED), planned = color(0x00B894, 0x00A888)
         static let chosen = color(0xE98BC6, 0xF29AD0), late = color(0xEC4647, 0xDC3C3D)
         static let phone = color(0xE8810C, 0xF0912B)
+        /// A yellow green, far enough from the green of the breaks also for color blind eyes.
+        static let extra = color(0x5F9A12, 0x93CF3B)
 
         static func color(_ light: Int, _ dark: Int) -> Color {
             Color(nsColor: NSColor(name: nil) { look in
@@ -49,6 +51,7 @@ struct StatsView: View {
         static func of(_ kind: History.Span.Kind) -> Color {
             switch kind {
             case .study: return study
+            case .extra: return extra
             case .planned: return planned
             case .chosen: return chosen
             case .late: return late
@@ -140,7 +143,7 @@ struct StatsView: View {
 
 extension Sitting {
     /// Planned and studied in words. The plan is only there when it is known.
-    var amount: String { Report.duration(studied) + (goal.map { " of \(Report.duration($0.seconds))" } ?? "") }
+    var amount: String { Report.duration(goal == nil ? studied : studied - extra) + (goal.map { " of \(Report.duration($0.seconds))" } ?? "") + (extra >= 60 ? ", \(Report.duration(extra)) extra" : "") }
 
     var verdict: (text: String, icon: String)? {
         switch result {
@@ -164,8 +167,13 @@ struct PlanBar: View {
         if let goal = sitting.goal, goal.seconds > 0 {
             GeometryReader { space in
                 ZStack(alignment: .leading) {
+                    let parts = sitting.parts, width = space.size.width
                     Capsule().fill(.white.opacity(0.13))
-                    Capsule().fill(StatsView.Mark.study).frame(width: max(height, space.size.width * min(1, sitting.studied / goal.seconds)))
+                    Capsule().fill(StatsView.Mark.study).frame(width: max(height, width * parts.plan - (sitting.extra > 0 ? 1 : 0)))
+                    if sitting.extra > 0 {
+                        let from = width * parts.plan + 1
+                        Capsule().fill(StatsView.Mark.extra).frame(width: max(height, width * parts.all - from)).offset(x: min(from, width - height))
+                    }
                 }
             }
             .frame(height: height)
@@ -186,7 +194,7 @@ private struct SittingRow: View {
             }
             if !sitting.sessions.isEmpty { PlanBar(sitting: sitting) }
             HStack(spacing: 10) {
-                Text(sitting.sessions.isEmpty ? "Only notes" : sitting.amount)
+                Text(sitting.sessions.isEmpty ? "Only notes" : sitting.amount).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer()
                 if !sitting.notes.isEmpty { Label("\(sitting.notes.count)", systemImage: "square.and.pencil").accessibilityLabel("\(sitting.notes.count) notes") }
                 if !sitting.phone.isEmpty { Label { Text("\(sitting.phone.count)") } icon: { PhoneIcon(size: 11) }.foregroundStyle(StatsView.Mark.phone).accessibilityLabel("Phone, \(sitting.phone.count)") }
@@ -232,15 +240,17 @@ private struct SittingView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(Report.duration(sitting.studied)).font(.system(size: 26, weight: .semibold))
-                if let goal = sitting.goal { Text("of \(Report.duration(goal.seconds)) planned").font(.system(size: 14)).foregroundStyle(Look.onPicture) }
-                Spacer()
-                if let verdict = sitting.verdict { Label(verdict.text, systemImage: verdict.icon).font(.system(size: 13, weight: .medium)).minimumScaleFactor(0.8).layoutPriority(1) }
+            // In a narrow window the extra time goes under the plan.
+            ViewThatFits(in: .horizontal) {
+                headline(extraBeside: true)
+                VStack(alignment: .leading, spacing: 6) {
+                    headline(extraBeside: false)
+                    extra
+                }
             }
             .lineLimit(1)
             .monospacedDigit()
-            if let goal = sitting.goal, goal.seconds > 0 { FineBar(done: min(1, sitting.studied / goal.seconds)) }
+            if let goal = sitting.goal, goal.seconds > 0 { FineBar(done: sitting.parts.plan, more: sitting.parts.all) }
             if let goal = sitting.goal, !sitting.isRunning, sitting.studied < goal.seconds - 60 {
                 HStack(spacing: 8) {
                     Text("Did you finish the plan?").foregroundStyle(Look.onPicture)
@@ -251,6 +261,25 @@ private struct SittingView: View {
             }
         }
         .modifier(PlaceCard(model: model))
+    }
+
+    private func headline(extraBeside: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(Report.duration(sitting.studied)).font(.system(size: 26, weight: .semibold))
+            if let goal = sitting.goal { Text("of \(Report.duration(goal.seconds)) planned").font(.system(size: 14)).foregroundStyle(Look.onPicture) }
+            if extraBeside { extra.padding(.leading, 6) }
+            Spacer(minLength: 8)
+            if let verdict = sitting.verdict { Label(verdict.text, systemImage: verdict.icon).font(.system(size: 13, weight: .medium)) }
+        }
+    }
+
+    @ViewBuilder private var extra: some View {
+        if sitting.extra >= 60 {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Circle().fill(StatsView.Mark.extra).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1.5 }
+                Text("\(Report.duration(sitting.extra)) extra").font(.system(size: 14)).foregroundStyle(Look.onPicture)
+            }
+        }
     }
 
     private func choice(_ name: String, _ isChosen: Bool, action: @escaping () -> Void) -> some View {
@@ -272,7 +301,7 @@ private struct ChapterView: View {
     let chapter: Chapter
 
     var body: some View {
-        let isSession = chapter.name != nil
+        let isSession = chapter.studied > 0
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: icon).font(.system(size: isSession ? 13 : 11, weight: .semibold)).foregroundStyle(color).frame(width: 20)
@@ -303,6 +332,7 @@ private struct ChapterView: View {
     private var title: String {
         switch chapter.kind {
         case .session: return chapter.name ?? "Session"
+        case .extra: return "Extra time"
         case .rest, .resting: return "Break"
         case .outside: return "Not studying"
         }
@@ -310,7 +340,7 @@ private struct ChapterView: View {
 
     private var length: String? {
         switch chapter.kind {
-        case .session: return Report.duration(chapter.studied)
+        case .session, .extra: return Report.duration(chapter.studied)
         case .rest(let rest): return Report.duration(rest.taken)
         default: return nil
         }
@@ -319,6 +349,7 @@ private struct ChapterView: View {
     private var icon: String {
         switch chapter.kind {
         case .session: return "book"
+        case .extra: return "plus"
         case .rest, .resting: return "cup.and.saucer"
         case .outside: return "moon"
         }
@@ -327,6 +358,7 @@ private struct ChapterView: View {
     private var color: Color {
         switch chapter.kind {
         case .session: return StatsView.Mark.study
+        case .extra: return StatsView.Mark.extra
         case .rest, .resting: return StatsView.Mark.planned
         case .outside: return .gray
         }
@@ -524,7 +556,7 @@ private struct WeekView: View {
     var body: some View {
         let history = model.history
         let days = history.lastDays(7, now: model.now)
-        let summary = history.breakSummary(days: 7, now: model.now)
+        let summary = history.breakSummary(days: 7, now: model.now), extra = days.reduce(0) { $0 + history.extra(on: $1) }
         let streak = history.streak(now: model.now)
         let week = sittings.filter { $0.start >= days[0] && $0.goal != nil && !$0.isRunning }
         let kept = week.filter { $0.result == .full || $0.result == .finishedEarly }.count
@@ -541,8 +573,11 @@ private struct WeekView: View {
             }
             .modifier(PlaceCard(model: model))
             WeekStrips(pointer: state.pointer, state: state, history: history, days: days, sittings: sittings)
-            let first = HStack(spacing: 16) {
+            let studied = HStack(spacing: 16) {
                 key("Study") { swatch(StatsView.Mark.study, StripLook.bar) }
+                if extra >= 60 { key("Extra time", Report.duration(extra)) { swatch(StatsView.Mark.extra, StripLook.bar) } }
+            }
+            let first = HStack(spacing: 16) {
                 key("Breaks by the plan", summary.planned) { swatch(StatsView.Mark.planned, StripLook.rest) }
                 key("Breaks I chose", summary.chosen) { swatch(StatsView.Mark.chosen, StripLook.rest) }
             }
@@ -553,8 +588,9 @@ private struct WeekView: View {
                 key("Notes", notes) { Circle().fill(.secondary).frame(width: StripLook.small, height: StripLook.small) }
             }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { first; second }
-                VStack(alignment: .leading, spacing: 9) { first; second }
+                HStack(spacing: 16) { studied; first; second }
+                VStack(alignment: .leading, spacing: 9) { HStack(spacing: 16) { studied; first }; second }
+                VStack(alignment: .leading, spacing: 9) { studied; first; second }
             }
             .font(.system(size: 12))
         }
@@ -574,11 +610,13 @@ private struct WeekView: View {
         HStack(spacing: 1) { ForEach(0..<4, id: \.self) { _ in Capsule().fill(color).frame(width: 2, height: height) } }
     }
 
-    private func key<Sign: View>(_ name: String, _ count: Int? = nil, @ViewBuilder sign: () -> Sign) -> some View {
+    private func key<Sign: View>(_ name: String, _ count: Int, @ViewBuilder sign: () -> Sign) -> some View { key(name, "\(count)", sign: sign) }
+
+    private func key<Sign: View>(_ name: String, _ count: String? = nil, @ViewBuilder sign: () -> Sign) -> some View {
         HStack(spacing: 6) {
             sign()
             Text(name)
-            if let count { Text("\(count)").fontWeight(.semibold) }
+            if let count { Text(count).fontWeight(.semibold) }
         }
         .lineLimit(1).fixedSize()
         .accessibilityElement(children: .combine)
@@ -673,7 +711,7 @@ private struct WeekStrips: View {
         return Canvas { context, size in
             context.fill(Path(CGRect(x: 0, y: middle - 0.5, width: size.width, height: 1)), with: .color(.white.opacity(0.09)))
             for bar in marks.bars {
-                let height = bar.kind == .study ? StripLook.bar : StripLook.rest
+                let height = bar.kind == .study || bar.kind == .extra ? StripLook.bar : StripLook.rest
                 // Fine lines on one grid for all the days, so equal hours look equal. Something very short still gets one.
                 var lines = stride(from: (bar.x / 3).rounded(.up) * 3, through: bar.x + bar.width - 1.5, by: 3).map { $0 }
                 if lines.count < 2 { lines = bar.width < 4 ? [bar.x] : [bar.x, bar.x + 3] }
@@ -745,6 +783,7 @@ struct DayMarks {
         switch span.kind {
         case .late: return "\(length) late, back at \(PlanView.time(span.end))"
         case .study: return "\(PlanView.time(span.start)) – \(PlanView.time(span.end))  Studied \(length)\(span.early.map { ", finished \(Report.duration($0)) early" } ?? "")"
+        case .extra: return "\(PlanView.time(span.start)) – \(PlanView.time(span.end))  Extra time, \(length)"
         case .planned: return "\(PlanView.time(span.start))  Break, \(length)"
         case .chosen: return "\(PlanView.time(span.start))  Break I chose, \(length)"
         }

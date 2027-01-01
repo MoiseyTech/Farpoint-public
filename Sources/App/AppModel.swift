@@ -33,6 +33,10 @@ final class AppModel: ObservableObject {
         get { defaults.string(forKey: "miniFrame").map(NSRectFromString).flatMap { $0.width >= 100 ? $0 : nil } }
         set { defaults.set(newValue.map(NSStringFromRect), forKey: "miniFrame") }
     }
+    /// Whether the end of a journey asks about studying on.
+    @Published var offersExtra: Bool {
+        didSet { defaults.set(offersExtra, forKey: "offersExtra") }
+    }
     @Published var alwaysShowTime: Bool {
         didSet {
             defaults.set(alwaysShowTime, forKey: "alwaysShowTime")
@@ -50,15 +54,15 @@ final class AppModel: ObservableObject {
     let pictures: PlacePictures
     /// Called when the menu bar item needs redrawing.
     var onChange: (() -> Void)?
-    /// Called when a study segment or a break has just ended.
-    var onSegmentEnd: (() -> Void)?
-    /// Called when the last session of a journey has just been completed.
-    var onArrival: (() -> Void)?
+    /// Called when something happened that the card in the middle of the screen tells about.
+    var onCard: ((BreakCard.Kind) -> Void)?
 
     private let store: Store
     private let defaults: UserDefaults
     private let currentDate: () -> Date
     private var ticker: Timer?
+    /// Kept here, or it would stop in the middle.
+    private var sound: NSSound?
     private var activity: NSObjectProtocol?
     /// Where the picture stood when the session began, and where a full session takes it.
     private var stepsAtStart = 0
@@ -84,6 +88,7 @@ final class AppModel: ObservableObject {
         breakMinutes = defaults.integer(forKey: "breakMinutes").clamped(to: Self.breakRange)
         segmentsPerClimb = defaults.integer(forKey: "segmentsPerClimb").clamped(to: Self.segmentsRange)
         scene = defaults.string(forKey: "scene").flatMap(Scene.init) ?? .journey
+        offersExtra = defaults.object(forKey: "offersExtra") as? Bool ?? true
         alwaysShowTime = defaults.bool(forKey: "alwaysShowTime")
         miniIsOpen = defaults.bool(forKey: "miniIsOpen")
         keepsInFront = defaults.bool(forKey: "keepsInFront")
@@ -147,8 +152,10 @@ final class AppModel: ObservableObject {
     var placesReached: [String] { journey.placesReached }
 
     /// Only an explicit menu click while idle may change the preview.
-    func previewPlace() {
+    func previewPlace(afterArrival: Bool = false) {
         guard scene == .journey, clock.phase == .idle else { return }
+        // The place just reached stays for a while, with the offer to study on.
+        if journey.isFinished && canStudyExtra && !afterArrival { return }
         if journey.isFinished {
             data.journey = journey.forNextSession(segments: segmentsPerClimb)
         } else if previewShown && journey.steps == 0 {
@@ -184,7 +191,14 @@ final class AppModel: ObservableObject {
     var moment: Moment {
         let now = currentDate()
         var moment = Moment(at: now, state: .idle)
-        guard clock.phase != .idle else { return moment }
+        if clock.phase == .idle {
+            if canStudyExtra { (moment.session, moment.sessions) = (data.goals?.last?.sessions ?? journey.segments, data.goals?.last?.sessions ?? journey.segments) }
+            return moment
+        }
+        if clock.isExtra {
+            (moment.state, moment.minutes, moment.extra) = (.studying, Int(clock.studied(now: now) / 60), true)
+            return moment
+        }
         let between = clock.phase != .studying && clock.leftOver == nil
         moment.session = min(journey.segments, max(1, journey.campsReached + (between ? 0 : 1)))
         moment.sessions = journey.segments
@@ -197,12 +211,25 @@ final class AppModel: ObservableObject {
         return moment
     }
 
+    /// The journey has just been finished, so what is left of the work can go on top of it.
+    var canStudyExtra: Bool {
+        guard offersExtra, scene == .journey, clock.phase == .idle, let last = data.sessions.last else { return false }
+        let wasLast = last.extra == true || last.number != nil && last.number == last.of && (last.completed || last.early != nil)
+        return wasLast && currentDate().timeIntervalSince(last.end) <= StudyClock.longDelay
+    }
+
+    /// The last evening of studying, for the card at its end.
+    var lastSitting: Sitting? { sittings.last { !$0.sessions.isEmpty } }
+
+    /// How late today, with the delay that is growing now.
+    var lateToday: TimeInterval { history.late(on: now) + clock.late(now: now) }
+
     var phoneToday: Int { history.phone(on: now).count }
 
     var isRunning: Bool { clock.phase == .studying || clock.phase == .onBreak }
 
     var minutesLeft: String {
-        "\(Int((clock.remaining(now: now) / 60).rounded(.up))) min left"
+        clock.isExtra ? "\(Int(clock.studied(now: now) / 60)) min extra" : "\(Int((clock.remaining(now: now) / 60).rounded(.up))) min left"
     }
 
     /// Nothing ticks while idle, so the numbers are brought up to date when the window opens.
@@ -231,7 +258,7 @@ final class AppModel: ObservableObject {
     var minutesLate: Int { Int(clock.late(now: now) / 60) }
 
     var clockText: String {
-        let seconds = Int(clock.remaining(now: now).rounded(.up))
+        let seconds = Int((clock.isExtra ? clock.studied(now: now) : clock.remaining(now: now)).rounded(.up))
         return String(format: "%02d:%02d", seconds / 60, seconds % 60)
     }
 
@@ -268,6 +295,15 @@ final class AppModel: ObservableObject {
         save()
     }
 
+    /// A little more after the journey. The picture stays where it is, and the time counts.
+    func startExtra() {
+        guard canStudyExtra else { return }
+        now = currentDate()
+        clock.startExtra(now: now)
+        begin()
+        save()
+    }
+
     /// Studying that starts from rest begins with a plan. Going on soon after a stop belongs to the plan that was there.
     private func rememberGoal() {
         guard scene == .journey else { return }
@@ -300,20 +336,23 @@ final class AppModel: ObservableObject {
 
     /// A break in the middle of a session. The rest of the session waits.
     func takeBreak() {
-        guard clock.phase == .studying else { return }
+        guard clock.phase == .studying, !clock.isExtra else { return }
         now = currentDate()
         record(clock.takeBreak(now: now, length: TimeInterval(breakMinutes * 60)))
         save()
         onChange?()
+        onCard?(.pause)
     }
 
     /// "Done" while studying, or "Finish" during a break.
     func stop() {
         now = currentDate()
+        let wasExtra = clock.isExtra, counts = clock.currentSession(now: now) != nil
         record(clock.currentRest(now: now, returning: false))
         record(clock.stop(now: now))
-        if scene == .journey, !journey.isFinished { answerGoal(false) }
+        if scene == .journey, !journey.isFinished, !wasExtra { answerGoal(false) }
         end()
+        if wasExtra && counts { onCard?(.extraDone) }
     }
 
     /// The work of this session is done before its time. The session counts, and only the time studied is recorded.
@@ -329,13 +368,14 @@ final class AppModel: ObservableObject {
         if wasStudying && !last {
             save()
             onChange?()
+            onCard?(.pause)
         } else {
             _ = clock.stop(now: now)
             end()
         }
         if last {
-            play("Hero")
-            onArrival?()
+            play(.arrival)
+            onCard?(.arrival)
         }
     }
 
@@ -451,27 +491,35 @@ final class AppModel: ObservableObject {
         if event == .breakExpired { record(clock.currentRest(now: now, returning: false)) }
         if event != nil { clock = next }
         switch event {
+        case .studyEnded(let session) where session.extra == true:
+            record(session)
+            end()
+            onCard?(.extraDone)
         case .studyEnded(let session):
             advancePicture(fraction: 1)
             record(session)
             save()
             if scene == .journey, journey.isFinished {
+                // No break after the last one. The card asks what comes now.
                 answerGoal(true)
-                save()
-                ring("Hero")
-                onArrival?()
+                _ = clock.stop(now: now)
+                end()
+                play(.arrival)
+                onCard?(.arrival)
             } else {
-                ring("Glass")
+                play(.pause)
+                onCard?(.pause)
             }
         case .breakEnded:
             end()
             waitForReturn()
-            ring("Blow")
+            play(.back)
+            onCard?(.back)
         case .breakExpired:
             end()
         case nil:
             if clock.phase == .studying {
-                advancePicture(fraction: fraction)
+                if !clock.isExtra { advancePicture(fraction: fraction) }
                 if now.timeIntervalSince(lastCheckpoint) >= 60 {
                     lastCheckpoint = now
                     save()
@@ -501,7 +549,7 @@ final class AppModel: ObservableObject {
 
     /// The picture may already stand at the end of the session, so this goes by where it began.
     private func numbered(_ session: StudySession) -> StudySession {
-        guard scene == .journey else { return session }
+        guard scene == .journey, session.extra != true else { return session }
         var session = session
         (session.number, session.of) = (min(journey.segments, stepsAtStart / Journey.stepsPerSegment + 1), journey.segments)
         return session
@@ -521,16 +569,14 @@ final class AppModel: ObservableObject {
         if failed != saveFailed { saveFailed = failed }
     }
 
-    private func ring(_ name: String) {
-        play(name)
-        onSegmentEnd?()
-    }
+    /// Soft sounds that grow out of silence. `Tools/Chimes` makes them.
+    private enum Chime: String { case pause = "break", back, arrival }
 
-    private func play(_ name: String) {
-        if let sound = NSSound(named: name) {
-            sound.volume = 0.5
-            sound.play()
-        }
+    private func play(_ chime: Chime) {
+        guard let url = Bundle.main.url(forResource: chime.rawValue, withExtension: "m4a", subdirectory: "Sounds") else { return }
+        sound?.stop()
+        sound = NSSound(contentsOf: url, byReference: true)
+        sound?.play()
     }
 }
 

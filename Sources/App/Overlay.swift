@@ -66,16 +66,18 @@ struct ControlBar: View {
         let note = Item(icon: "square.and.pencil", name: "Write a note") { window.startNote(model) }
         guard model.clock.phase == .studying else {
             let start = Item(icon: "play.fill", name: model.startLabel, isMain: true) { window.pressStart(model) }
-            return model.clock.phase == .idle ? [start, note]
+            let more = Item(icon: "plus", name: "Keep studying", action: model.startExtra)
+            return model.clock.phase == .idle ? (model.canStudyExtra ? [more, start, note] : [start, note])
                 : [start, note, Item(icon: "checkmark", name: "Finish") { window.pressDone(model) }]
         }
         let touched = model.phoneToday
-        return [
+        let pause = Item(icon: "pause.fill", name: "Break", action: model.takeBreak)
+        let done = Item(icon: "checkmark", name: "Done") { window.pressDone(model) }
+        let marks = [
             note,
             Item(icon: PhoneIcon.name, name: touched == 0 ? "I touched my phone" : "Phone, \(touched) today", badge: touched, action: model.touchPhone),
-            Item(icon: "pause.fill", name: "Break", action: model.takeBreak),
-            Item(icon: "checkmark", name: "Done") { window.pressDone(model) },
         ]
+        return marks + (model.clock.isExtra ? [done] : [pause, done])
     }
 }
 

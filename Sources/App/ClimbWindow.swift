@@ -124,7 +124,7 @@ struct ClimbView: View {
     private var state: String {
         switch model.clock.phase {
         case .idle: return model.stoppedShortText?.uppercased() ?? (model.journey.isFinished ? "YOU MADE IT" : "READY")
-        case .studying: return "FOCUS"
+        case .studying: return model.clock.isExtra ? "EXTRA TIME" : "FOCUS"
         case .onBreak: return model.journey.isFinished ? "YOU MADE IT" : "BREAK UNTIL \(model.breakEnds)"
         case .breakOver: return model.journey.isFinished ? "YOU MADE IT" : model.minutesLate < 1 ? "BREAK IS OVER" : "\(model.minutesLate) MIN LATE"
         }

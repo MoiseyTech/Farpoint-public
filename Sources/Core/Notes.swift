@@ -13,13 +13,17 @@ struct Moment: Codable, Equatable {
     var minutes: Int?
     /// The break was taken in the middle of the session.
     var byChoice: Bool?
+    /// While studying on after the journey.
+    var extra: Bool?
 
     /// "Session 2 of 3, 34 min in". Empty when nothing was running.
     var summary: String {
         let number = session ?? 1, minutes = minutes ?? 0
         let part = byChoice == true ? "Break in session \(number)" : "Break after session \(number)"
         switch state {
-        case .idle: return ""
+        // After the last session, a note is still about the journey.
+        case .idle: return session == nil ? "" : "After session \(number) of \(max(number, sessions ?? number))"
+        case .studying where extra == true: return "Extra time, \(minutes) min in"
         case .studying: return "Session \(number) of \(max(number, sessions ?? number)), \(minutes) min in"
         case .onBreak: return "\(part), \(minutes) min in"
         case .late: return "\(part), \(minutes) min late"

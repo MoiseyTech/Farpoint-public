@@ -78,6 +78,7 @@ struct MiniView: View {
         if model.isRunning && (window.hovers || model.alwaysShowTime) { return model.minutesLeft }
         switch model.clock.phase {
         case .idle: return model.stoppedShortText ?? (journey.isFinished ? "You made it" : "Ready")
+        case .studying where model.clock.isExtra: return "Extra time"
         case .studying: return "Session \(min(journey.segments, journey.campsReached + 1)) of \(journey.segments)"
         case .onBreak: return journey.isFinished ? "You made it" : "Break until \(model.breakEnds)"
         case .breakOver: return model.minutesLate < 1 ? "Break is over" : "\(model.minutesLate) min late"
