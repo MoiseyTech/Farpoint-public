@@ -40,7 +40,7 @@ enum Thing { case none, wall, roof, sail, hull }
 func paint(_ m: Mountain, cache: URL, output: URL, width: Int) {
     let trailsOnly = CommandLine.arguments.contains("--trails-only")
     let preview = m.wild != nil && width <= 960
-    let useTerrain = (m.realm != nil || m.wild != nil) && !m.isVoyage
+    let useTerrain = (m.realm != nil || m.wild != nil || m.gentleApproach) && !m.isVoyage && m.bends.isEmpty
     let clock = Date()
     func log(_ s: String) { print(String(format: "%@ %5.1fs %@", m.id, Date().timeIntervalSince(clock), s)) }
     let heightPx = width * 9 / 16
@@ -294,7 +294,7 @@ func paint(_ m: Mountain, cache: URL, output: URL, width: Int) {
             guard ground.contains(x, y) else { continue }
             let h = ground.at(x, y), altitude = h / m.stretch
             let forest = fbm(x / 520, y / 520, octaves: 3, seed: 8)
-            guard altitude < m.treeline + (forest - 0.5) * 500, forest > (jungle ? 0.22 : 0.43) + 0.25 * smooth(m.treeline - 500, m.treeline, altitude) else { continue }
+            guard altitude < m.treeline + (forest - 0.5) * 500, forest > (jungle ? (m.treeScale < 0.45 ? 0.52 : 0.22) : 0.43) + 0.25 * smooth(m.treeline - 500, m.treeline, altitude) else { continue }
             guard normal(x, y, 20).z > (jungle ? 0.50 : 0.62), altitude > 3, flatness(x, y) > 0.3 else { continue }
             let foot = project(V3(x, y, h))
             guard foot.z > 500, foot.x > -20, foot.x < Float(width) + 20, foot.y > -20, foot.y < Float(heightPx) + 60 else { continue }
@@ -378,19 +378,24 @@ func paint(_ m: Mountain, cache: URL, output: URL, width: Int) {
         // under the line so a foreground spur cannot obscure a leg of the climb.
         var path = m.bends.map { V3($0.x, $0.y, 0) }
         let goal = sample(top)
-        path.append(V3(Float(goal[0]) * 400, Float(goal[1]) * 225, 0))
+        if !m.endsBelow { path.append(V3(Float(goal[0]) * 400, Float(goal[1]) * 225, 0)) }
         path = evenly(path, count: 241)
-        for _ in 0..<14 {
+        for _ in 0..<(m.endsBelow ? 60 : 14) {
             let prev = path
             for i in 1..<240 { path[i] = (prev[i-1] + prev[i]*2 + prev[i+1])/4 }
         }
-        for i in 0..<240 {
+        for i in 0..<(m.endsBelow ? 241 : 240) {
             let x = path[i].x / 400, y = path[i].y / 225
             let hit = hits[Int(y * Float(heightPx)) * width + Int(x * Float(width))]
             precondition(hit.t > 0, "climb leaves the terrain")
             trail.append([Double(x), Double(y), Double(ground.at(hit.x, hit.y) / m.stretch)])
         }
-        trail.append(goal)
+        if !m.endsBelow { trail.append(goal) }
+        // The line can pass over a dip that the picture hides. The height should not jump there.
+        for _ in 0..<30 {
+            let old = trail
+            for i in 1..<240 { trail[i][2] = (old[i-1][2] + 2*old[i][2] + old[i+1][2]) / 4 }
+        }
     } else {
         trail = evenly(Array(route[entry...]), count: 241).map(sample)
     }
@@ -402,7 +407,8 @@ func paint(_ m: Mountain, cache: URL, output: URL, width: Int) {
     let first = trail[0][2], measured = trail.last![2]
     // A voyage counts the kilometres it has sailed instead.
     let way = route[entry...], sailed = zip(way, way.dropFirst()).reduce(Float(0)) { $0 + dot($1.1 - $1.0, $1.1 - $1.0).squareRoot() } / 1000
-    let points = trail.enumerated().map { i, p in
+    var points = trail.enumerated().map { i, p in
+        if m.endsBelow { return [(p[0] * 10000).rounded() / 10000, (p[1] * 10000).rounded() / 10000, p[2].rounded()] }
         if useTerrain {
             // Anchor the measured profile at the named summit without distorting the slopes.
             return [(p[0] * 10000).rounded() / 10000, (p[1] * 10000).rounded() / 10000,
@@ -411,6 +417,35 @@ func paint(_ m: Mountain, cache: URL, output: URL, width: Int) {
         return m.isVoyage ? [(p[0] * 10000).rounded() / 10000, (p[1] * 10000).rounded() / 10000, (Double(sailed) * Double(i) / 2.4).rounded() / 100]
             : [(p[0] * 10000).rounded() / 10000, (p[1] * 10000).rounded() / 10000,
          min(Double(m.height), first + (p[2] - first) * (Double(m.height) - first) / (measured - first)).rounded()]
+    }
+    var landing: Double?
+    if !m.ashore.isEmpty {
+        // Keep counting kilometres on the ground, from the quay to the top.
+        var line = points.map { V3(Float($0[0]) * 400, Float($0[1]) * 225, 0) }, far = points.map { Float($0[2]) }
+        var walk = evenly([line.last!] + m.ashore.map { V3($0.x, $0.y, 0) }, count: 200)
+        for _ in 0..<12 {
+            let old = walk
+            for i in 1..<199 { walk[i] = (old[i-1] + old[i]*2 + old[i+1]) / 4 }
+        }
+        let sea = line.count
+        var last: Hit?
+        for p in walk.dropFirst() {
+            let hit = hits[Int(p.y / 225 * Float(heightPx)) * width + Int(p.x / 400 * Float(width))]
+            precondition(hit.t > 0, "the walk leaves the ground")
+            // Skip the jump over a hidden valley: no leg counts for more than 150 m.
+            far.append(far.last! + (last.map { min(150, hypot(hit.x - $0.x, hit.y - $0.y)) } ?? 0) / 1000 + 0.001)
+            line.append(p); last = hit
+        }
+        var lengths: [Float] = [0]
+        for (a, b) in zip(line, line.dropFirst()) { lengths.append(lengths.last! + hypot(b.x - a.x, b.y - a.y)) }
+        landing = Double(lengths[sea - 1] / lengths.last!)
+        var k = 0
+        points = (0...240).map { i in
+            let d = lengths.last! * Float(i) / 240
+            while k < line.count - 2 && lengths[k + 1] < d { k += 1 }
+            let t = clamp((d - lengths[k]) / max(1e-6, lengths[k + 1] - lengths[k])), p = mix(line[k], line[k + 1], t)
+            return [(Double(p.x) / 400 * 10000).rounded() / 10000, (Double(p.y) / 225 * 10000).rounded() / 10000, (Double(mix(far[k], far[k + 1], t)) * 100).rounded() / 100]
+        }
     }
     if m.isVoyage && !m.landmarks.isEmpty {
         // Check the rounded polyline the app draws, including the space between samples.
@@ -433,6 +468,7 @@ func paint(_ m: Mountain, cache: URL, output: URL, width: Int) {
         log("\(blocked) blocked samples, \(Int(dot(delta, delta).squareRoot())) m from harbour, offset \(delta)")
     }
     var info: [String: Any] = ["id": m.id, "name": m.name, "place": m.place, "isVoyage": m.isVoyage, "trail": points]
+    if let landing { info["landing"] = (landing * 1000).rounded() / 1000 }
     if !m.landmarks.isEmpty { info["landmarks"] = m.landmarks }
     try! JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]).write(to: output.appendingPathComponent("\(m.id).json"))
     log("trail has \(points.count) points, from \(points[0][2]) to \(points.last![2])")

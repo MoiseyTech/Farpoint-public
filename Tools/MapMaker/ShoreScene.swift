@@ -118,7 +118,7 @@ enum ShoreScene {
         }
         if self == .basilica && abs(y-x+36)<22 { return V3(0.123,0.105,0.11) }
         let town = self == .tile || self == .canal || self == .basilica
-        return mix(city.leaves, V3(0.54,0.45,0.34), smooth(town ? 0.12 : 0.38,0.69,n))*(0.67+0.49*patch)
+        return mix(city.leaves, V3(0.54,0.45,0.34), smooth(town ? 0.12+0.3*city.air : 0.38,0.69+0.2*city.air,n))*(0.67+0.49*patch)
     }
 
     var boats: Int {
@@ -161,6 +161,7 @@ extension CityMap {
             if scene == .basilica && (i%4 == 0 || j%4 == 0 || abs(y-x+36)<28) { continue }
             if scene == .summer && (n<0.13 || y>800) { continue }
             if t<0.04 { continue }
+            if air > 0 && (noise(x/96,y/88,c.seed+907) < 0.24+0.38*air || hash(i,j,c.seed+911) < 0.42*air) { continue }
             let w = step*(0.69+t*0.25), d = step*(0.54+hash(j,i,1)*0.39)
             let a = hypot(w,d)*0.5
             let calm = project(p,ground[k]).y<210 && x < -145
@@ -216,6 +217,7 @@ extension CityMap {
             if scene == .crane && (abs(p.x+118)<14 || abs(p.x-215)<15 || abs(p.x-44)<60 && p.y>319 && p.y<700) { continue }
             if scene == .arena && hypot((p.x-gate.x)*0.77,p.y-gate.y-103)<158 { continue }
             if scene == .basilica && abs(p.y-p.x+36)<20 { continue }
+            if air > 0 && (hash(i,31,c.seed) < 0.6*air || noise(p.x/83,p.y/83,c.seed+919) < 0.5*air) { continue }
             if hypot(p.x-gate.x,p.y-gate.y-45) > (scene == .park ? 30 : 64) {
                 tree(p,2.4+5.2*hash(i,3),i)
             }

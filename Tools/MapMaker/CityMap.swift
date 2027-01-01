@@ -1,5 +1,13 @@
 import Foundation
 
+/// Cities with much open ground between the houses, so the walk stands out.
+let airyCities: Set<String> = [
+    "azurasteps", "bellwater", "neonarc", "sakuraward", "saffrongate", "eiffel", "tiantan", "himeji",
+    "pudong", "chambord", "shiba", "oia", "yamuna", "valdorcia", "goreme", "tileholm", "suncottages",
+    "canalbell", "cranehill", "reservoir", "flavian", "midtown", "gaudigold",
+]
+extension City { var air: Float { airyCities.contains(id) ? 0.8 : 0 } }
+
 typealias XY = SIMD2<Float>
 enum Surface: UInt8 { case land, rampart, gate, water, alley, street, bridge, masonry, glass, tree, lamp, boat, arcade }
 
@@ -7,6 +15,7 @@ enum Surface: UInt8 { case land, rampart, gate, water, alley, street, bridge, ma
 /// The same geometry casts shadows and is projected for every lighting stage.
 final class CityMap {
     let city: City
+    let air: Float
     private let columns = 3600, rows = 3240
     var z, ground, shade: [Float]
     var paint: [V3]
@@ -18,6 +27,7 @@ final class CityMap {
     let deep = V3(0.038, 0.078, 0.13)
 
     init(_ city: City) {
+        air = city.air
         self.city = city
         let n = rows * columns
         ground = Array(repeating: 0, count: n)
@@ -102,7 +112,8 @@ final class CityMap {
                     continue
                 }
                 let sand = V3(0.62,0.32,0.16) * (0.82+n*0.29)
-                let garden = c.style == .oasis ? mix(c.leaves,sand,smooth(0,65,bank)) : mix(c.leaves * 0.69, stone, smooth(0.4,0.78,n))
+                let open = air > 0 ? smooth(0.03,-0.03,fbm(x/118,y/96,octaves: 2,seed: c.seed+907)-(0.32+0.3*air)) : 0
+                let garden = c.style == .oasis ? mix(c.leaves,sand,smooth(0,65,bank)*(c.world == .agra ? 1-0.75*min(1,air)*smooth(0.25,0.6,n) : 1)) : mix(c.leaves * 0.69, stone, smooth(0.4,0.78,n)*(1-0.8*open)) * (1+0.5*open)
                 paint[k] = garden * (0.67+0.55*patch)
                 if let world = c.world, world.rural {
                     paint[k] = world.soil(x,y,h,n,patch,c.leaves)
@@ -114,7 +125,7 @@ final class CityMap {
                 let b = (-sn*dx+cs*dy)/step - 0.5
                 let across = abs(a-a.rounded()), along = abs(b-b.rounded())
                 let dunes = c.style == .oasis && y > 475+n*162 && x < -80-n*120
-                if !dunes && min(across,along) < 0.115 {
+                if !dunes && open < 0.5 && air < 0.6 && min(across,along) < 0.115 {
                     paint[k] = stone * (0.69+0.41*patch)
                     kind[k] = .alley
                 }
@@ -359,6 +370,12 @@ final class CityMap {
             let calm = location.x < 380 && location.y < 210
             let radius = hypot(p.x-goal.x,p.y-goal.y-46)
             guard radius > 88 else { continue }
+            // Open ground in whole patches, so the houses that stay still read as quarters.
+            let patch = fbm(p.x/118,p.y/96,octaves: 2,seed: c.seed+907)
+            if air > 0 && (patch < 0.32+0.3*air || hash(i,j,c.seed+911) < 0.34*air) {
+                if hash(i,j,c.seed+917) < 0.16 { tree(p,4.5,i*333+j) }
+                continue
+            }
             if let world = c.world, world.rural {
                 if !world.settled(p,t,density) { continue }
             }
@@ -443,6 +460,7 @@ final class CityMap {
             let p = XY(hash(i,1,c.seed)*1550-775, hash(i,2,c.seed)*1220-64)
             if let world = c.world, world.rural && !world.grove(p,i,c.seed) { continue }
             if c.style == .oasis && (p.y>585 && p.x < -155 || i%3 != 0) { continue }
+            if air > 0 && (hash(i,31,c.seed) < 0.45+0.4*air || noise(p.x/70,p.y/80,c.seed+5) < 0.3+0.25*air) { continue }
             if hypot(p.x-goal.x,p.y-goal.y-44)>85 { tree(p,2.2+4.1*hash(i,3),i) }
         }
     }

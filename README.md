@@ -14,7 +14,7 @@ A quiet study timer for the Mac menu bar. You press once and study. Instead of a
 - **Made for coming back.** Returning from a break is the hard part, so it takes one press on the menu bar icon. If you are late, the icon shows by how much.
 - **The time is hidden** until you point at the picture.
 - **The goal is earned.** A journey can have 1 to 8 sessions, and only all of them together reach the end.
-- **Never quite the same.** 165 places in shuffled order, each journey at different hours of the day.
+- **Never quite the same.** 214 places in shuffled order, each journey at different hours of the day.
 - **Honest statistics.** What you planned next to what you studied, breaks, time lost after breaks, and a timeline with a card for every session and break. Any days you choose can be exported as text.
 - **Room for noticing.** A quick note or a count of phone touches, saved with the moment in the session.
 - **Light and private.** No account, no tracking and no network connection.
@@ -105,6 +105,6 @@ Want to change something or add a place? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence and credits
 
-The code and pictures are under the [MIT licence](LICENSE). Of the 165 places, 80 use open elevation data, including 20 fictional destinations. MapMaker models five fictional cities, 20 landmark walks, 20 wilderness journeys and 16 new landscapes and city scenes in code. The remaining 24 places were made with an AI image generator. The data providers ask to be credited, so keep [CREDITS.md](CREDITS.md) with any copy. `build.sh` also puts it inside the app.
+The code and pictures are under the [MIT licence](LICENSE). Of the 214 places, 78 use open elevation data, including 20 fictional destinations. MapMaker models five fictional cities, 20 landmark walks, 18 wilderness journeys and 16 new landscapes and city scenes in code. The remaining 77 places were made with an AI image generator. The data providers ask to be credited, so keep [CREDITS.md](CREDITS.md) with any copy. `build.sh` also puts it inside the app.
 
 The maps are illustrations. Do not use them for navigation.

@@ -243,9 +243,9 @@ private struct TrailView: View, Animatable {
             if isResting {
                 context.stroke(disc(here, 24 * unit), with: .color(Self.gold), lineWidth: 1.6 * unit)
             }
-            if isResting && !place.isVoyage {
+            if isResting && !place.sails(at: progress) {
                 drawTent(context, at: here, size: 14 * unit)
-            } else if place.isVoyage {
+            } else if place.sails(at: progress) {
                 let ahead = place.point(at: min(1, progress + 0.02)).x - place.point(at: max(0, progress - 0.02)).x
                 drawShip(context, at: here, size: 15 * unit, facing: ahead < 0 ? -1 : 1)
             } else {

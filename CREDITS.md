@@ -2,9 +2,9 @@
 
 This file goes with every copy of the app. `build.sh` puts it inside the app, in `Contents/Resources`.
 
-## Elevation data (80 places)
+## Elevation data (78 places)
 
-The first 50 places in `Place.original`, ten more real destinations and 20 fantasy journeys in `Place.order` are painted by `Tools/MapMaker` from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), a data set by Mapzen on the AWS Open Data registry. The data itself is not in this repository.
+48 of the 50 places in `Place.original` (Shiprock and Le Morne were taken out in version 0.17.0), ten more real destinations and 20 fantasy journeys in `Place.order` are painted by `Tools/MapMaker` from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), a data set by Mapzen on the AWS Open Data registry. The data itself is not in this repository.
 
 The ten real destinations added in version 0.8 are Devils Tower, Huayna Picchu, Stob Dearg, Batian, Vesuvius, Cradle Mountain, Mutrah, La Digue, Miyajima and Ushuaia. Their five lighting stages use one terrain view per place. The [comparison gallery](docs/images/new-places.jpg) shows MapMaker renders with the trails overlaid.
 
@@ -34,9 +34,9 @@ The [five city walks](docs/images/cities.jpg) are original fictional street plan
 
 The [landmark walks](docs/images/world.jpg) are original miniature landscapes inspired by real places and imagined destinations. MapMaker builds them from the plans in `WorldCities.swift`, relief and vegetation rules in `World.swift`, and architecture in `Monuments.swift`. These routes and elevations are illustrative. No external imagery or surveyed terrain was used for these 20 places.
 
-## Wilderness journeys (20 places)
+## Wilderness journeys (18 places)
 
-MapMaker renders the [14 wilderness climbs and six voyages](docs/images/wilderness.jpg) from original height fields, weather and sky models in `Tools/MapMaker/Wilderness.swift` and `WildPlaces.swift`. The terrain, coastlines, elevations and names are fictional. The renderer uses no external images or elevation tiles for these places.
+MapMaker renders the [13 wilderness climbs and five voyages](docs/images/wilderness.jpg) from original height fields, weather and sky models in `Tools/MapMaker/Wilderness.swift` and `WildPlaces.swift`. The terrain, coastlines, elevations and names are fictional. The renderer uses no external images or elevation tiles for these places.
 
 ## From mountain passes to Central Park (16 places)
 
@@ -46,9 +46,9 @@ The [16 scenes](docs/images/inspirations.jpg) are original MapMaker illustration
 
 Names of mountains, cities and buildings only say what a picture was inspired by. The project has no connection to the owners of those places, and none of them endorses it. The buildings are simplified models, not photographs or plans.
 
-## AI-generated pictures (24 places)
+## AI-generated pictures (77 places)
 
-The other 24 places were made with the image generator in OpenAI's Codex. They are not hand-painted and not photographs. `Tools/Daylight` made the other hours of the day from each picture. The prompts are in [docs/ATLAS.md](docs/ATLAS.md) and [docs/MOUNTAIN-PROMPTS.md](docs/MOUNTAIN-PROMPTS.md). The law on copyright in AI-generated pictures differs between countries, so the MIT licence covers them only as far as there are rights to give.
+24 places were made with the image generator in OpenAI's Codex. 53 more, added in version 0.16.0, were supplied by the project's owner as finished pictures; the files' own metadata says they were made with OpenAI's image generator. All 77 are imagined scenes. They are not hand-painted and not photographs, although 15 of them look like photographs. `Tools/Daylight` made the other hours of the day from each picture. In version 0.17.0 the ground far from the trail was softened in five of them: Blue Horn, Silverhorn, Namsan, Hana Castle and Juniper. The prompts for the first 24 are in [docs/ATLAS.md](docs/ATLAS.md) and [docs/MOUNTAIN-PROMPTS.md](docs/MOUNTAIN-PROMPTS.md). The law on copyright in AI-generated pictures differs between countries, so the MIT licence covers them only as far as there are rights to give.
 
 ## Code
 

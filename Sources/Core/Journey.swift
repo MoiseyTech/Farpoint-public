@@ -65,7 +65,7 @@ struct Journey: Codable, Equatable {
     var dayCourse: DayCourse { hours ?? .nightToDay }
     var light: Double { dayCourse.light(at: progress) }
 
-    var placeID: String { itinerary?.current ?? Place.original[number % Place.original.count] }
+    var placeID: String { itinerary?.current ?? Itinerary(legacyNumber: number).current }
     var placesReached: [String] {
         let past = itinerary?.past ?? Array(Place.original.prefix(number).reversed())
         return isFinished ? [placeID] + past.filter { $0 != placeID } : past
@@ -124,9 +124,11 @@ private struct Itinerary: Codable, Equatable {
 
     init(legacyNumber: Int? = nil) {
         if let n = legacyNumber {
-            let visited = Array(Place.original.prefix(n).reversed())
+            let visited = Array(Place.original.prefix(n).reversed()).filter { !Place.retired.contains($0) }
             past = visited
-            let active = Place.original[n % Place.original.count]
+            // A place that was taken out gives its turn to the one after it.
+            let from = n % Place.original.count
+            let active = (Place.original[from...] + Place.original[..<from]).first { !Place.retired.contains($0) }!
             remaining = [active] + Self.mixed(Place.order.filter { $0 != active && !visited.contains($0) })
         } else {
             past = []
@@ -181,7 +183,9 @@ struct Place: Decodable {
         "mayon", "teide", "kotor", "eiger", "kilimanjaro", "napali", "aoraki", "olympus", "halong", "k2",
         "lemorne", "capetown", "cotopaxi", "amalfi", "kailash", "rinjani", "machapuchare", "ararat", "denali", "aconcagua",
     ]
-    static let order = original + [
+    /// Places that were taken out. They stay in `original`, because old saves count along that list.
+    static let retired: Set<String> = ["shiprock", "lemorne"]
+    static let order = original.filter { !retired.contains($0) } + [
         "aether", "larch", "cyclades", "hinoki", "harvest", "portlight", "frostfjord", "atlas", "lagoonmap", "alder", "hanriver", "aeolis",
         "olympia", "milkyway", "valletta", "rainbelt", "bahia", "petals",
         "northstar", "juniper", "cinder", "bluehorn", "amber", "boreal",
@@ -196,14 +200,26 @@ struct Place: Decodable {
         "shiba", "longji", "oia", "yamuna", "midtown",
         "valdorcia", "angkorwalk", "goreme", "bollen", "redstairs",
         "fernmist", "saturnice", "rustfalls", "maplewild", "opalpine",
-        "driftfir", "solsticeash", "lemonbluff", "sabledune", "nightbloom",
+        "driftfir", "solsticeash", "lemonbluff", "nightbloom",
         "winterfang", "sorrel", "rosequartz", "kingsmoss", "reefgarden",
-        "iceecho", "mothbay", "birchwater", "starshoal", "obsidiansea",
+        "iceecho", "mothbay", "birchwater", "starshoal",
         // Landscapes and city walks inspired by the reference collection.
         "sprucecut", "tarnring", "grasscape", "ivorysound",
         "lanternfjord", "tileholm", "suncottages", "rosefrost",
         "goldenspan", "mistroad", "cranehill", "canalbell",
         "flavian", "tideabbey", "gaudigold", "reservoir",
+        // Morning landscapes: 38 painted, then 15 that look like photographs.
+        "amberfold", "stillwater", "silverbeck", "jadecurtain", "copperbend",
+        "twinspires", "hanginglake", "mistbridge", "sunstone", "iceconfluence",
+        "threeleaps", "cobaltnarrows", "larchmeadows", "seagate", "redcrossing",
+        "stonesails", "silveroxbows", "cloudobservatory", "opalsprings", "wovencrossing",
+        "silverbraid", "slatebowl", "dividedveil", "highbreach", "winterbells",
+        "palmravine", "lakestair", "eyeofrange", "sicklelake", "copperfold",
+        "frozensound", "millvalley", "turningtide", "cornice", "ironspan",
+        "hiddenreach", "acaciaspur", "twinlakes",
+        "doublefalls", "seawall", "windblown", "reedislands", "desertgate",
+        "tearidge", "oldcrossing", "redspur", "aboveclouds", "twobays",
+        "basaltfalls", "frostedpasture", "icefront", "highfootbridge", "lakevalley",
     ]
 
     let id: String
@@ -216,7 +232,10 @@ struct Place: Decodable {
     /// Start, first and second third of the route. Original terrain maps use numbered stops.
     let landmarks: [String]?
     let profile: Bool?
+    /// Where a voyage reaches the shore and goes on by foot, as a part of the whole way.
+    let landing: Double?
 
+    func sails(at progress: Double) -> Bool { isVoyage && progress <= landing ?? 1 }
     var stopName: String { isVoyage ? "STOP" : "CAMP" }
 
     func stopTitle(_ stop: Int, of segments: Int) -> String {

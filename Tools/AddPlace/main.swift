@@ -10,6 +10,8 @@ guard a.count == 13 || a.count == 16 else {
     expected 13 values, optionally followed by three landmark names:
       add-place <output folder> <id> <name> <region> <climb|voyage> "<x,y x,y ...>" <start value> <end value> <night> <late night> <dawn> <sunrise> <morning>
       The points go from the start to the goal, x and y from 0 to 1, y down.
+      A "|" after a point ends a leg there. Every leg takes an equal share of the journey, so with two of
+      them the stops of three sessions stand exactly on the landmarks.
       The values are metres of height for a climb, or kilometres sailed for a voyage.
       Optional landmarks name the start, first third and second third.
     """)
@@ -19,12 +21,20 @@ guard id.range(of: "^[a-z0-9]+$", options: .regularExpression) != nil else { fai
 guard ["climb", "voyage"].contains(a[4]) else { fail("the kind is climb or voyage") }
 guard let first = Double(a[6]), let last = Double(a[7]), last > first else { fail("the end value must be higher than the start value") }
 guard !FileManager.default.fileExists(atPath: output.appendingPathComponent("\(id).json").path) else { fail("\(id) already exists") }
-let points = a[5].split(separator: " ").map { $0.split(separator: ",").compactMap { Double($0) } }
+let words = a[5].split(separator: " ")
+let points = words.filter { $0 != "|" }.map { $0.split(separator: ",").compactMap { Double($0) } }
 guard points.count >= 2, points.allSatisfy({ $0.count == 2 && $0.allSatisfy { (0.03...0.97).contains($0) } }) else {
     fail("the trail needs at least 2 points, each between 0.03 and 0.97")
 }
 
-// A smooth line through the points, then 241 evenly spaced points along it.
+// The points where a leg ends, the goal included.
+var ends: [Int] = []
+var seen = 0
+for word in words { if word == "|" { ends.append(seen - 1) } else { seen += 1 } }
+ends.append(points.count - 1)
+guard ends.first! > 0, zip(ends, ends.dropFirst()).allSatisfy({ $0 < $1 }) else { fail("every leg needs points of its own") }
+
+// A smooth line through the points, then 241 points along it, evenly spaced within each leg.
 var line: [[Double]] = []
 for i in 0..<points.count - 1 {
     let p = [points[max(0, i - 1)], points[i], points[i + 1], points[min(points.count - 1, i + 2)]]
@@ -42,7 +52,9 @@ for i in 1..<line.count { along.append(along[i - 1] + hypot((line[i][0] - line[i
 guard along.last! > 0 else { fail("the trail has no length") }
 var segment = 0
 let trail: [[Double]] = (0...240).map { n in
-    let part = Double(n) / 240, target = part * along.last!
+    let part = Double(n) / 240, leg = min(ends.count - 1, n * ends.count / 240)
+    let from = leg == 0 ? 0 : along[ends[leg - 1] * 100], to = along[ends[leg] * 100]
+    let target = from + (to - from) * (part * Double(ends.count) - Double(leg))
     while segment < line.count - 2, along[segment + 1] < target { segment += 1 }
     let length = along[segment + 1] - along[segment], rest = length > 0 ? min(1, (target - along[segment]) / length) : 0
     let spot = (0..<2).map { line[segment][$0] + (line[segment + 1][$0] - line[segment][$0]) * rest }

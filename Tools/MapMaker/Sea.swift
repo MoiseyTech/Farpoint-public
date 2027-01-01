@@ -59,14 +59,14 @@ let seascapes: [String: Seascape] = [
         Isle(0.24, 0.66, 0.15, .rocks, 0.40), Isle(0.62, 0.88, 0.13, .rocks, 0.45), Isle(0.90, 0.74, 0.16, .hill, 0.45), Isle(0.05, 0.80, 0.13, .hill, 0.5),
         Isle(0.85, 0.95, 0.15, .rocks, 0.5), Isle(0.40, 0.92, 0.05, .rocks, 0.6), Isle(0.50, 0.68, 0.035, .rocks, 0.7)],
         houses: 260, lowest: 60, highest: 330, spread: 3600, roof: V3(0.10, 0.27, 0.62)),
-    "milford": Seascape(above: 2200, course: [], isles: [], boats: 6, houses: 0),
+    "milford": Seascape(above: 1900, course: [SIMD2(0.25, 0.92), SIMD2(0.47, 0.80), SIMD2(0.27, 0.72), SIMD2(0.46, 0.62), SIMD2(0.42, 0.50)], isles: [], boats: 6, houses: 0),
     "borabora": Seascape(above: 1500, course: [SIMD2(0.84, 0.92), SIMD2(0.52, 0.76), SIMD2(0.28, 0.62)], isles: [
         Isle(0.70, 0.70, 0.17, .sand, 0.04), Isle(0.90, 0.64, 0.13, .sand, 0.05), Isle(0.34, 0.80, 0.16, .sand, 0.04), Isle(0.10, 0.70, 0.17, .hill, 0.35),
         Isle(0.56, 0.92, 0.13, .sand, 0.05), Isle(0.12, 0.92, 0.20, .sand, 0.04), Isle(0.46, 0.63, 0.08, .sand, 0.05)], boats: 9, houses: 50, roof: V3(0.36, 0.24, 0.12)),
     "lofoten": Seascape(above: 1400, course: [SIMD2(0.16, 0.92), SIMD2(0.42, 0.78), SIMD2(0.55, 0.62)], isles: [
         Isle(0.28, 0.72, 0.16, .hill, 0.75), Isle(0.64, 0.76, 0.15, .rocks, 0.5), Isle(0.86, 0.70, 0.17, .hill, 0.8), Isle(0.46, 0.92, 0.12, .rocks, 0.4),
         Isle(0.07, 0.72, 0.12, .rocks, 0.5), Isle(0.84, 0.92, 0.22, .hill, 0.45), Isle(0.40, 0.62, 0.05, .rocks, 0.6)], houses: 110, highest: 60, spread: 1800, roof: V3(0.10, 0.09, 0.10)),
-    "kotor": Seascape(above: 1500, course: [], isles: [Isle(0.42, 0.62, 0.028, .sand, 0.12), Isle(0.36, 0.66, 0.034, .sand, 0.25)], boats: 8, houses: 150, highest: 110, spread: 2200),
+    "kotor": Seascape(above: 1900, course: [], isles: [Isle(0.42, 0.72, 0.028, .sand, 0.12), Isle(0.36, 0.76, 0.034, .sand, 0.25)], boats: 8, houses: 150, highest: 110, spread: 2200),
     "halong": Seascape(above: 1500, course: [SIMD2(0.36, 0.92), SIMD2(0.50, 0.83), SIMD2(0.68, 0.73)], isles: [
         Isle(0.24, 0.80, 0.11, .tower, 1.7), Isle(0.68, 0.86, 0.10, .tower, 1.3), Isle(0.36, 0.68, 0.07, .tower, 1.9), Isle(0.10, 0.90, 0.13, .tower, 1.4),
         Isle(0.80, 0.93, 0.12, .tower, 1.6), Isle(0.58, 0.66, 0.045, .tower, 2.3), Isle(0.90, 0.74, 0.06, .tower, 2.2)],

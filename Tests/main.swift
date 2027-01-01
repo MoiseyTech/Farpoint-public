@@ -62,7 +62,8 @@ check(places.allSatisfy { m in (0..<Place.pictures).allSatisfy {
 } }, "every place has its five pictures")
 check(places.allSatisfy { m in m.trail.allSatisfy { (0.02...0.98).contains($0[0]) && (0.02...0.98).contains($0[1]) } },
       "every trail stays inside its picture")
-check(places.allSatisfy { m in m.trail.allSatisfy { $0[2] <= m.trail.last![2] } }, "the summit is the highest point of every trail")
+// The walk at Uluru stays on the plain around the rock.
+check(places.allSatisfy { m in m.id == "uluru" || m.trail.allSatisfy { $0[2] <= m.trail.last![2] } }, "the summit is the highest point of every trail")
 // Check the rounded paths that the timer actually draws. Projection across
 // a pass can introduce a loop even when the route on the ground is continuous.
 let terrainIDs: Set<String> = [
@@ -116,12 +117,12 @@ check(walks.count == landmarkIDs.count && walks.allSatisfy { walk in
 
 let wildIDs: Set<String> = [
     "fernmist", "saturnice", "rustfalls", "maplewild", "opalpine",
-    "driftfir", "solsticeash", "lemonbluff", "sabledune", "nightbloom",
+    "driftfir", "solsticeash", "lemonbluff", "nightbloom",
     "winterfang", "sorrel", "rosequartz", "kingsmoss", "reefgarden",
-    "iceecho", "mothbay", "birchwater", "starshoal", "obsidiansea",
+    "iceecho", "mothbay", "birchwater", "starshoal",
 ]
 let wildernessRoutes = places.filter { wildIDs.contains($0.id) }
-check(wildernessRoutes.count == wildIDs.count && wildernessRoutes.filter(\.isVoyage).count == 6 && wildernessRoutes.allSatisfy { place in
+check(wildernessRoutes.count == wildIDs.count && wildernessRoutes.filter(\.isVoyage).count == 5 && wildernessRoutes.allSatisfy { place in
     guard let start = place.trail.first, let end = place.trail.last,
           start[1] > 0.72, end[1] < 0.53, !crossesItself(place.trail) else { return false }
     let legs = zip(place.trail, place.trail.dropFirst())
@@ -145,6 +146,13 @@ check(referenceTrips.count == referenceIDs.count && referenceTrips.allSatisfy { 
     let maxStep = max(6, (goal[2]-start[2])*0.04)
     return !place.isVoyage && goal[2] > start[2] && steps.allSatisfy { abs($0[2]-$1[2]) < maxStep }
 }, "reference journeys follow continuous routes to the landing, peak or entrance")
+
+let morningIDs = Place.order.suffix(53)
+let morning = places.filter { morningIDs.contains($0.id) }
+check(morningIDs.first == "amberfold" && morning.filter(\.isVoyage).count == 7 && morning.allSatisfy { place in
+    guard let start = place.trail.first, let goal = place.trail.last, goal[1] < 0.45, !crossesItself(place.trail) else { return false }
+    return goal[2] > start[2] && zip(place.trail, place.trail.dropFirst()).allSatisfy { $0[2] <= $1[2] }
+}, "morning landscapes lead to their goal without crossing themselves")
 
 let heights = ["matterhorn": 4478, "fuji": 3776, "everest": 8849, "k2": 8611, "hermon": 2814]
 check(places.allSatisfy { heights[$0.id] == nil || "\(heights[$0.id]!.formatted()) m" == $0.distance(at: 1) }, "summits have their official heights")
@@ -196,6 +204,13 @@ old.preparePlaces()
 check(old.placeID == "halfdome" && old.placesReached == ["piton", "matterhorn", "santorini"] && old.steps == 9,
       "old numbered saves keep the picture, progress and earned places")
 old.advance(to: 40)
+var gone = try JSONDecoder().decode(Journey.self, from: Data(#"{"number":6,"segments":2,"steps":9}"#.utf8))
+gone.preparePlaces()
+check(gone.placeID == "elnido" && gone.steps == 9 && gone.placesReached.count == 6, "an old save at a place that was taken out goes on at the next one")
+check(Place.order.count == 214 && Place.retired.isDisjoint(with: Place.order), "places that were taken out never come up")
+let mixedTrip = places.first { $0.id == "kotor" }!
+check(mixedTrip.sails(at: 0.2) && !mixedTrip.sails(at: 0.8) && !crossesItself(mixedTrip.trail), "the way to Kotor sails first and then walks up the mountain")
+check(places.filter(\.isVoyage).filter { $0.id != "kotor" }.allSatisfy { $0.sails(at: 1) }, "every other voyage sails all the way")
 let fresh = old.forNextSession(segments: 2)
 check(!Place.original.contains(fresh.placeID), "the first new destination on upgrade is an illustration")
 var resumed = try JSONDecoder().decode(Journey.self, from: JSONEncoder().encode(fresh))

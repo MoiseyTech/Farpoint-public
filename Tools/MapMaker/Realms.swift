@@ -3,11 +3,11 @@ import Foundation
 // Fictional journeys built on terrain tiles. Each entry has its own palette, skyline and route.
 let realms: [Mountain] = [
     Mountain(id: "frostkeep", name: "Frostveil Keep", place: "Northern Marches",
-        lat: 56.7969, lon: -5.0037, height: 1345, from: 36, distance: 6600, above: 210,
-        shift: SIMD2(7, 5.4), start: SIMD2(14.44, 2812), snowline: 1080, treeline: 790, clouds: 230,
+        lat: 56.7969, lon: -5.0037, height: 1345, from: 36, distance: 6600, above: 480,
+        shift: SIMD2(7, 5.4), start: SIMD2(14.44, 2812), snowline: 1290, treeline: 790, clouds: 230,
         sun: -60, stretch: 1.16, relief: 0.85, treeScale: 0.75,
         landmarks: ["Fox Hollow", "Silver Pass", "The Rampart"],
-        grain: 0.8, gentleApproach: true, realm: Realm(.keep, .aurora, V3(0.1,1,0.75), V3(0.73,1.2,1.1), 0.075,
+        grain: 1, gentleApproach: true, realm: Realm(.keep, .aurora, V3(0.1,1,0.75), V3(0.73,1.2,1.1), 0.075,
             Atmosphere(28, 0.16, 0.41, 1.28, fullness: 0.04))),
 
     Mountain(id: "foxshrine", name: "Nine Fox Shrine", place: "Carmine Woods",
@@ -47,7 +47,7 @@ let realms: [Mountain] = [
         shift: SIMD2(6, 4.6), start: SIMD2(151.15, 4520), snowline: 3600, treeline: 3150, clouds: 1620,
         sun: 59, stretch: 1.32, rock: V3(0.94,1.08,0.9), soil: V3(0.052,0.14,0.072), relief: 0.78, treeScale: 1.08,
         landmarks: ["Elk Meadows", "Fir Shelf", "The Roost"],
-        realm: Realm(.beacon, .stars, V3(0.14,0.95,0.48), V3(0.84,1.16,0.84), 0.063,
+        gentleApproach: true, realm: Realm(.beacon, .stars, V3(0.14,0.95,0.48), V3(0.84,1.16,0.84), 0.063,
             Atmosphere(92, 0.19, 0.43, 1.09, SIMD2(0.47,0.23), fullness: 0.17))),
 
     Mountain(id: "ashdial", name: "The Ash Dial", place: "Caldera of Hours",
@@ -91,11 +91,11 @@ let realms: [Mountain] = [
             Atmosphere(18, 0.18, 0.44, 1.33, fullness: 0.12))),
 
     Mountain(id: "redthrone", name: "Throne of Dust", place: "Vermilion Mesa",
-        lat: 37.269, lon: -112.947, height: 1983, from: 176, distance: 4290, above: 360,
+        lat: 37.269, lon: -112.947, height: 1983, from: 176, distance: 4290, above: 900,
         shift: SIMD2(7, 4.4), start: SIMD2(238.07, 1919), snowline: 3600, treeline: 1360, clouds: 320,
         sun: 58, stretch: 1.3, rock: V3(1.56,0.63,0.37), soil: V3(0.23,0.12,0.072), dry: V3(0.4,0.24,0.115), relief: 0.71, treeScale: 0.7,
         landmarks: ["Sand Wash", "The Narrows", "High Wall"],
-        realm: Realm(.citadel, .mist, V3(1,0.47,0.14), V3(1.27,1.08,0.76), 0.065,
+        gentleApproach: true, realm: Realm(.citadel, .mist, V3(1,0.47,0.14), V3(1.27,1.08,0.76), 0.065,
             Atmosphere(56, 0.225, 0.41, 1.13, SIMD2(0.48,0.21), fullness: 0.08))),
 
     Mountain(id: "icewick", name: "Icewick Light", place: "Whale Road",

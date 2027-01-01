@@ -28,7 +28,7 @@ func terrainClimb(_ m: Mountain, ground: Grid, base: Grid, top: V3, eye: V3, pro
             let mask = max(0, horizon * r + eye.z - p.z)
             horizon = max(horizon, (p.z - eye.z) / r)
             guard j > steps / 5, p.z <= top.z + 0.1 else { continue }
-            if m.wild != nil && (p.z < 6 || mask > step*0.3) { continue }
+            if (m.hasSea && p.z < 6) || (m.wild != nil && mask > step*0.3) { continue }
             let s = project(p + V3(0,0,mask))
             guard s.x > 0.045, s.x < 0.955, s.y > 0.12, s.y < 0.94 else { continue }
             let e: Float = 22
@@ -59,7 +59,7 @@ func terrainClimb(_ m: Mountain, ground: Grid, base: Grid, top: V3, eye: V3, pro
         }
         if d < nearest { nearest = d; trailhead = k }
     }
-    guard nearest < 4 * step * step else { fatalError("Trailhead must be visible and on the map") }
+    guard nearest < 4 * step * step * (m.gentleApproach ? 2500 : 1) else { fatalError("Trailhead must be visible and on the map") }
     var queue = RouteQueue()
     queue.push((0, from))
     best[from] = 0
@@ -133,6 +133,18 @@ func terrainClimb(_ m: Mountain, ground: Grid, base: Grid, top: V3, eye: V3, pro
     }
     print(String(format: "%@  %.0f m on ground, %.0f m gain, %.0f m descent, %.0f m behind ridges",
                  m.id, walk, line.last!.z - line.first!.z, descent, obscured))
+    // Seen from the camera, two zigzags can cross although the path on the ground does not.
+    func side(_ a: V3, _ b: V3, _ p: V3) -> Float { (b.x-a.x)*(p.y-a.y) - (b.y-a.y)*(p.x-a.x) }
+    var j = 3
+    while j < line.count {
+        if let i = (1..<(j-1)).first(where: { i in
+            let a = line[i-1], b = line[i], c = line[j-1], d = line[j]
+            return side(a,b,c)*side(a,b,d) < 0 && side(c,d,a)*side(c,d,b) < 0
+        }) {
+            line.removeSubrange(i..<j)
+            j = max(3, i)
+        } else { j += 1 }
+    }
     // Resample by projected arc length to keep the marker moving steadily.
     // Carry the measured heights through the same interpolation as the positions.
     var lengths: [Float] = [0]
@@ -147,6 +159,11 @@ func terrainClimb(_ m: Mountain, ground: Grid, base: Grid, top: V3, eye: V3, pro
         samples.append(mix(line[index], line[index+1], t))
     }
     samples[240] = line.last!
+    // A loop that was cut out leaves a step in the height. Spread it over the path around it.
+    for _ in 0..<16 {
+        let old = samples
+        for i in 1..<240 { samples[i].z = (old[i-1].z + 2*old[i].z + old[i+1].z) / 4 }
+    }
     // Round grid corners very locally. Keep both ends fixed.
     for _ in 0..<3 {
         let old = samples

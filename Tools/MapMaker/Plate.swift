@@ -1,5 +1,12 @@
 import Foundation
 
+/// A hand-laid walk, for a place where the shortest slope is too short a journey.
+func winding(_ m: Mountain, _ bends: [SIMD2<Float>]) -> Mountain {
+    var m = m
+    m.bends = bends
+    return m
+}
+
 let coastalPeaks: [Mountain] = [
     wilderness("sprucecut", "Whitewater Crest", "Fir Gorge", .gorge, .clear, 571,
         6900, 1430, 130, XY(10,6.9), .pine, 802, 885, -300, -63,
@@ -9,10 +16,10 @@ let coastalPeaks: [Mountain] = [
         8000, 1380, 1090, XY(12,6.6), .pine, 645, 927, -510, 62,
         V3(0.91,0.99,1.06), V3(0.05,0.24,0.078), V3(0.91,1.13,1.09),
         ["Fir Meadow", "North Shore", "Granite Steps"], start: XY(0.065,0.92)),
-    wilderness("grasscape", "Puffin Head", "Twin Coves", .headland, .clear, 253,
+    winding(wilderness("grasscape", "Puffin Head", "Twin Coves", .headland, .clear, 253,
         4900, 610, 1310, XY(8,5.5), .none, 0, 2000, -2800, 47,
         V3(1,1,1), V3(0.09,0.48,0.18), V3(0.72,1.14,1.23),
-        ["Shell Beach", "Narrow Neck", "Cliff Meadow"], start: XY(0.21,0.915)),
+        ["Shell Beach", "Narrow Neck", "Cliff Meadow"], start: XY(0.21,0.915)), [SIMD2(59, 211), SIMD2(96, 199), SIMD2(134, 201), SIMD2(192, 209), SIMD2(234, 186), SIMD2(192, 175), SIMD2(165, 154), SIMD2(219, 148), SIMD2(198, 127), SIMD2(183, 111), SIMD2(202, 96), SIMD2(219, 83)]),
     wilderness("ivorysound", "Ivory Sound", "White Skerries", .skerries, .clear, 512,
         7600, 872, 1680, XY(5,0.88), .none, 0, -65, -190, -63,
         V3(0.27,0.34,0.39), V3(0.68,0.84,1), V3(0.98,1,1.05),

@@ -17,6 +17,7 @@ extension CityMap {
                     }
                 } else {
                     let r = 6+hash(i,55)*14
+                    if air > 0 && (noise(p.x/105,p.y/92,941) < 0.25+0.35*air || hash(i,61) < 0.4*air) { continue }
                     guard clear(p,r+3,r*4), kind[index(p)] == .land else { continue }
                     round(p,r,h+4,3*r,city.wall,.rampart,cone:true)
                     round(p,r*0.39,h+3*r,0.48*r,city.roof,.rampart,cone:true)
@@ -281,7 +282,7 @@ extension CityMap {
                 }
             }
         case .paris, .tokyo:
-            let iron = world == .paris ? V3(0.18,0.095,0.048) : V3(0.95,0.051,0.01)
+            let iron = world == .paris ? V3(0.145,0.108,0.092) : V3(0.95,0.051,0.01)
             let gold = (world == .tokyo ? V3(1,0.17,0.05) : brass)*(night*2+0.21)
             for foot: Float in [31,-31] {
                 func joint(_ side: Float, _ t: Float, _ inner: Bool) -> XY {
@@ -295,12 +296,12 @@ extension CityMap {
                     for side: Float in [-1,1] {
                         for inner in [false,true] {
                             let u = joint(side,a,inner)
-                            beam(u,joint(side,b,inner),1.6,c)
-                            beam(u,joint(side,b,!inner),0.82,c)
+                            beam(u,joint(side,b,inner),world == .paris ? 1.3 : 1.6,c)
+                            beam(u,joint(side,b,!inner),world == .paris ? 0.55 : 0.82,c)
                         }
                     }
                     if [4,9,20].contains(i) {
-                        beam(joint(-1.25,a,false),joint(1.25,a,false),3.6,c)
+                        beam(joint(-1.25,a,false),joint(1.25,a,false),world == .paris ? 2.5 : 3.6,c)
                         beam(joint(-1.3,a,false),joint(1.3,a,false),1,gold)
                     }
                 }

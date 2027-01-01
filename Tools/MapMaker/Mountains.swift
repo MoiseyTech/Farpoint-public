@@ -41,6 +41,8 @@ struct Mountain {
     var landmarks: [String] = []
     /// Optional visible bends for a climb, in a 400 × 225 proof. The summit is added automatically.
     var bends: [SIMD2<Float>] = []
+    /// The walk ends at its last bend, at the foot of a wall that nobody walks up.
+    var endsBelow = false
     /// How far a ray moves for every metre above the ground. Smaller finds thin edges and draws slower.
     var stride: Float = 0.38
     /// Smooths torn edges in the data over this many metres.
@@ -50,6 +52,8 @@ struct Mountain {
     /// Breaks up long smears of snow and rock on a slope close to the camera, from 0 to 1.
     var grain: Float = 0
     var tower: Tower? = nil
+    /// After the harbour a voyage can go on by foot, along these points of a 400 × 225 proof.
+    var ashore: [SIMD2<Float>] = []
     /// Favour longer traverses and a gentler grade where the slopes allow them.
     var gentleApproach = false
     var realm: Realm? = nil
@@ -136,8 +140,8 @@ let mountains: [Mountain] = [
              rock: V3(1.25, 0.95, 0.75)),
     // Jungle
     Mountain(id: "piton", name: "Gros Piton", place: "Saint Lucia", lat: 13.8100, lon: -61.0675, height: 798,
-             from: 305, distance: 5600, above: 250, start: SIMD2(300, 1200), snowline: 9000, treeline: 3000, clouds: -3000, stretch: 1.3,
-             hasSea: true, cover: .jungle, soil: jungleSoil, dry: jungleDry),
+             from: 305, distance: 3900, above: 200, start: SIMD2(300, 1200), snowline: 9000, treeline: 3000, clouds: -3000, stretch: 1.3,
+             hasSea: true, cover: .jungle, soil: jungleSoil, dry: jungleDry, gentleApproach: true),
     Mountain(id: "moorea", name: "Mount Rotui", place: "French Polynesia", lat: -17.5079, lon: -149.8425, height: 899,
              from: 5, distance: 7600, above: 500, start: SIMD2(5, 2500), snowline: 9000, treeline: 3000, clouds: -3000, stretch: 1.3,
              hasSea: true, cover: .jungle, soil: jungleSoil, dry: jungleDry),
@@ -149,11 +153,8 @@ let mountains: [Mountain] = [
              cover: .jungle, soil: jungleSoil, dry: jungleDry),
     // Desert and savanna
     Mountain(id: "wadirum", name: "Jabal Rum", place: "Jordan", lat: 29.5786, lon: 35.4003, height: 1734,
-             from: 100, distance: 9000, above: 300, start: SIMD2(140, 3000), snowline: 9000, treeline: 0, clouds: -3000, stretch: 1.4,
-             rock: V3(2.1, 1.15, 0.75)),
-    Mountain(id: "shiprock", name: "Shiprock", place: "New Mexico", lat: 36.6875, lon: -108.8364, height: 2188,
-             from: 160, distance: 5200, above: 150, start: SIMD2(165, 2600), snowline: 9000, treeline: 0, clouds: -3000, stretch: 1.5,
-             rock: V3(1.8, 1.15, 0.8)),
+             from: 100, distance: 9000, above: 750, start: SIMD2(140, 3000), snowline: 9000, treeline: 0, clouds: -3000, stretch: 1.4,
+             rock: V3(1.9, 0.82, 0.45), soil: V3(0.50, 0.27, 0.13), dry: V3(0.66, 0.42, 0.22), bends: [SIMD2(27, 211), SIMD2(134, 204), SIMD2(80, 175), SIMD2(170, 166), SIMD2(54, 150), SIMD2(98, 127), SIMD2(134, 123), SIMD2(147, 105), SIMD2(174, 89), SIMD2(210, 71)], clearing: 1050, grain: 0.6),
     Mountain(id: "kilimanjaro", name: "Kilimanjaro", place: "Tanzania", lat: -3.0758, lon: 37.3533, height: 5895,
              from: 200, distance: 25000, above: 200, start: SIMD2(200, 16000), snowline: 5100, treeline: 2900, clouds: 2200, stretch: 1.5,
              dry: V3(0.36, 0.30, 0.12)),
@@ -162,7 +163,7 @@ let mountains: [Mountain] = [
              from: 140, distance: 8500, above: 800, shift: SIMD2(4, 2), start: SIMD2(150, 5600), snowline: 380, treeline: 150, clouds: -3000, sun: -50, stretch: 1.3,
              isVoyage: true, hasSea: true),
     Mountain(id: "milford", name: "Milford Sound", place: "New Zealand", lat: -44.65, lon: 167.912, height: 0,
-             from: 305, distance: 14500, above: 2200, shift: SIMD2(4, 2), start: SIMD2(315, 10500), snowline: 1300, treeline: 900, clouds: -3000, sun: 45,
+             from: 305, distance: 10500, above: 1900, shift: SIMD2(4, 2), start: SIMD2(315, 7600), snowline: 1300, treeline: 900, clouds: -3000, sun: 45,
              isVoyage: true, hasSea: true),
     Mountain(id: "borabora", name: "Bora Bora", place: "French Polynesia", lat: -16.5050, lon: -151.7520, height: 0,
              from: 262, distance: 9000, above: 900, shift: SIMD2(4, 2), start: SIMD2(255, 5800), snowline: 9000, treeline: 3000, clouds: -3000, sun: 50, stretch: 1.4,
@@ -177,13 +178,14 @@ let mountains: [Mountain] = [
              from: 112, distance: 10500, above: 1000, shift: SIMD2(4, 2), start: SIMD2(120, 7000), snowline: 9000, treeline: 3000, clouds: -3000, sun: 50, stretch: 1.4,
              isVoyage: true, hasSea: true, cover: .jungle, soil: jungleSoil, dry: jungleDry),
     Mountain(id: "kotor", name: "Kotor", place: "Montenegro", lat: 42.4270, lon: 18.7670, height: 0,
-             from: 322, distance: 11500, above: 1500, shift: SIMD2(4, 2), start: SIMD2(320, 7200), snowline: 1300, treeline: 700, clouds: -3000, sun: 45,
-             isVoyage: true, hasSea: true),
+             from: 322, distance: 11500, above: 1900, shift: SIMD2(4, -0.6), start: SIMD2(320, 7200), snowline: 1300, treeline: 700, clouds: -3000, sun: 45,
+             isVoyage: true, hasSea: true, grain: 0.9,
+             ashore: [SIMD2(213, 118), SIMD2(200, 109), SIMD2(217, 100), SIMD2(200, 90), SIMD2(189, 80), SIMD2(211, 72), SIMD2(197, 62), SIMD2(211, 53), SIMD2(200, 46), SIMD2(189, 36.5)]),
     // More of everything
     Mountain(id: "halfdome", name: "Half Dome", place: "California", lat: 37.7459, lon: -119.5332, height: 2694,
-             from: 300, distance: 6500, above: 350, start: SIMD2(235, 2400), snowline: 9000, treeline: 2500, clouds: -3000, autumn: true),
+             from: 108, distance: 5600, above: 650, start: SIMD2(95, 2900), snowline: 9000, treeline: 2500, clouds: -3000, autumn: true, gentleApproach: true),
     Mountain(id: "trecime", name: "Tre Cime", place: "Italy", lat: 46.6187, lon: 12.3025, height: 2999,
-             from: 5, distance: 5200, above: 250, start: SIMD2(15, 3200), snowline: 2900, treeline: 2150, clouds: 1500, autumn: true),
+             from: 5, distance: 5200, above: 480, start: SIMD2(15, 3200), snowline: 2900, treeline: 2150, clouds: 1500, autumn: true, grain: 0.9, gentleApproach: true),
     Mountain(id: "olympus", name: "Olympus", place: "Greece", lat: 40.0856, lon: 22.3586, height: 2917,
              from: 60, distance: 9500, above: 300, start: SIMD2(65, 6500), snowline: 2500, treeline: 1900, clouds: 700, autumn: true),
     Mountain(id: "teide", name: "Teide", place: "Tenerife", lat: 28.2725, lon: -16.6425, height: 3715,
@@ -191,19 +193,17 @@ let mountains: [Mountain] = [
     Mountain(id: "etna", name: "Etna", place: "Sicily", lat: 37.751, lon: 14.9934, height: 3403,
              from: 150, distance: 17000, above: 300, start: SIMD2(155, 11000), snowline: 2700, treeline: 1700, clouds: 500, stretch: 1.5, autumn: true),
     Mountain(id: "ararat", name: "Ararat", place: "Turkey", lat: 39.7019, lon: 44.2983, height: 5137,
-             from: 20, distance: 23000, above: 300, start: SIMD2(25, 15000), snowline: 4000, treeline: 0, clouds: 1500, stretch: 1.5),
+             from: 20, distance: 23000, above: 300, start: SIMD2(25, 11500), snowline: 4000, treeline: 2500, clouds: 1500, stretch: 1.5, rock: V3(1.35, 1.02, 0.85), dry: V3(0.36, 0.30, 0.12), bends: [SIMD2(27, 210), SIMD2(98, 198), SIMD2(170, 209), SIMD2(223, 188), SIMD2(161, 168), SIMD2(192, 145), SIMD2(234, 143), SIMD2(207, 123), SIMD2(192, 105), SIMD2(223, 91), SIMD2(225, 73)]),
     Mountain(id: "kailash", name: "Kailash", place: "Tibet", lat: 31.0672, lon: 81.3122, height: 6638,
              from: 355, distance: 8500, above: 200, start: SIMD2(362, 3600), snowline: 5700, treeline: 0, clouds: 4300, sun: -70),
     Mountain(id: "uluru", name: "Uluru", place: "Australia", lat: -25.345, lon: 131.0361, height: 863,
-             from: 250, distance: 4600, above: 150, start: SIMD2(260, 2600), snowline: 9000, treeline: 0, clouds: -3000, stretch: 1.7, rock: V3(2.4, 1.0, 0.6)),
+             from: 250, distance: 4600, above: 150, start: SIMD2(260, 2600), snowline: 9000, treeline: 1100, clouds: -3000, stretch: 1.7, cover: .jungle, rock: V3(2.4, 1.0, 0.6), soil: V3(0.44, 0.17, 0.075), dry: V3(0.55, 0.25, 0.115), treeScale: 0.4, bends: [SIMD2(36, 201), SIMD2(107, 188), SIMD2(62, 165), SIMD2(116, 147), SIMD2(170, 141), SIMD2(223, 152), SIMD2(277, 143), SIMD2(326, 156), SIMD2(375, 143), SIMD2(357, 130)], endsBelow: true, grain: 0.8),
     Mountain(id: "tabor", name: "Mount Tabor", place: "Israel", lat: 32.6869, lon: 35.3906, height: 575,
              from: 215, distance: 5200, above: 350, start: SIMD2(225, 2600), snowline: 9000, treeline: 2000, clouds: -3000, stretch: 1.6, dry: V3(0.34, 0.29, 0.10)),
     Mountain(id: "mayon", name: "Mayon", place: "Philippines", lat: 13.2572, lon: 123.6856, height: 2463,
              from: 200, distance: 12500, above: 300, start: SIMD2(205, 7500), snowline: 9000, treeline: 1500, clouds: 200, stretch: 1.2, cover: .jungle, soil: jungleSoil, dry: jungleDry),
     Mountain(id: "rinjani", name: "Rinjani", place: "Lombok", lat: -8.4114, lon: 116.4572, height: 3726,
              from: 330, distance: 12500, above: 300, start: SIMD2(335, 7500), snowline: 9000, treeline: 2500, clouds: 700, stretch: 1.2, cover: .jungle, soil: jungleSoil, dry: jungleDry),
-    Mountain(id: "lemorne", name: "Le Morne", place: "Mauritius", lat: -20.453, lon: 57.318, height: 556,
-             from: 285, distance: 4800, above: 220, start: SIMD2(295, 1700), snowline: 9000, treeline: 3000, clouds: -3000, stretch: 1.4, hasSea: true, cover: .jungle, soil: jungleSoil, dry: jungleDry),
     Mountain(id: "capri", name: "Capri", place: "Italy", lat: 40.5575, lon: 14.243, height: 0,
              from: 25, distance: 8500, above: 750, shift: SIMD2(4, 2), start: SIMD2(37, 5600), snowline: 9000, treeline: 2000, clouds: -3000, sun: -50, stretch: 1.4, isVoyage: true, hasSea: true, rock: V3(1.4, 1.25, 1.1)),
     Mountain(id: "amalfi", name: "Amalfi", place: "Italy", lat: 40.631, lon: 14.603, height: 0,
@@ -223,7 +223,7 @@ let mountains: [Mountain] = [
     Mountain(id: "devilstower", name: "Devils Tower", place: "Wyoming", lat: 44.59056, lon: -104.71528, height: 1558,
              from: 134, distance: 1650, above: 78, start: SIMD2(116, 1470), snowline: 9000, treeline: 1550, clouds: -3000, sun: 65, stretch: 0.96,
              autumn: true, rock: V3(1.72, 1.12, 0.74), dry: V3(0.41, 0.27, 0.085), relief: 0.38, treeScale: 0.57, landmarks: ["Grassland", "Pine Belt", "Boulder Field"],
-             bends: [SIMD2(44, 204), SIMD2(94, 192), SIMD2(126, 194), SIMD2(164, 180), SIMD2(146, 166), SIMD2(181, 151), SIMD2(208, 149), SIMD2(243, 134), SIMD2(251, 114), SIMD2(249, 85)],
+             bends: [SIMD2(44, 204), SIMD2(94, 192), SIMD2(126, 194), SIMD2(164, 180), SIMD2(146, 166), SIMD2(181, 151), SIMD2(208, 149), SIMD2(243, 134), SIMD2(262, 128), SIMD2(280, 131), SIMD2(292, 124)], endsBelow: true,
              stride: 0.15, tower: Tower(x: 5, y: -25, radius: 95, foot: 1385, top: 1558, columns: 34)),
     Mountain(id: "huayna", name: "Huayna Picchu", place: "Peru", lat: -13.15750, lon: -72.54722, height: 2693,
              from: 53, distance: 2620, above: 630, start: SIMD2(86, 2100), snowline: 9000, treeline: 3400, clouds: 2330, sun: 97, stretch: 1.06,
