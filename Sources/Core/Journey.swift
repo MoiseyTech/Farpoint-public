@@ -220,22 +220,38 @@ struct Place: Decodable {
         "doublefalls", "seawall", "windblown", "reedislands", "desertgate",
         "tearidge", "oldcrossing", "redspur", "aboveclouds", "twobays",
         "basaltfalls", "frostedpasture", "icefront", "highfootbridge", "lakevalley",
+        // Long journeys with the way drawn into the picture, from a house or a pier to a landmark.
+        "atlasgranary", "cherryascent", "pearlsteps", "tidalthread", "jadewindow",
+        "highlandstele", "ribbonfalls", "floodedsanctuary", "moonbridge", "silkdunes",
+        "snowshoewatch", "heathercourt", "glaciergarden", "baobabbend", "cinderbeacon",
+        "emberhollow", "copperpassage", "orchardkeep", "chalkinlet", "morainepass",
+        "snowobservatory", "tarnladder", "apricotvalley", "bluevault", "coralcompass",
+        "fjordhorseshoe", "hometotheloch", "rosesaltarch", "splitcrown", "windmilltosea",
     ]
 
     let id: String
     let name: String
     let place: String
+    /// Whether the way is told in kilometres: a trip by ship, or a walk that does not lead up.
     let isVoyage: Bool
     /// Evenly spaced points from the start to the goal: x and y in the picture (0 to 1, y down),
-    /// and the height in metres, or the kilometres sailed.
+    /// and the height in metres, or the kilometres covered.
     let trail: [[Double]]
     /// Start, first and second third of the route. Original terrain maps use numbered stops.
     let landmarks: [String]?
     let profile: Bool?
-    /// Where a voyage reaches the shore and goes on by foot, as a part of the whole way.
+    /// Where a voyage reaches the shore and goes on by foot, as a part of the whole way. 0 is a walk from the start.
     let landing: Double?
+    /// Where a walk reaches the water and goes on by ship, as a part of the whole way.
+    let boarding: Double?
 
-    func sails(at progress: Double) -> Bool { isVoyage && progress <= landing ?? 1 }
+    func sails(at progress: Double) -> Bool {
+        guard isVoyage else { return false }
+        if let boarding { return progress >= boarding }
+        return landing.map { $0 > 0 && progress <= $0 } ?? true
+    }
+    /// The large window writes the state of the session in the upper left corner. When the goal is there, it goes to the right.
+    var hasGoalInCorner: Bool { trail.last.map { $0[0] < 0.36 && $0[1] < 0.42 } ?? false }
     var stopName: String { isVoyage ? "STOP" : "CAMP" }
 
     func stopTitle(_ stop: Int, of segments: Int) -> String {
@@ -263,7 +279,7 @@ struct Place: Decodable {
         return CGPoint(x: p[0], y: p[1])
     }
 
-    /// How far the trail has come, such as "3,516 m" up or "4.2 km" sailed.
+    /// How far the trail has come, such as "3,516 m" up or "4.2 km" along.
     func distance(at progress: Double) -> String {
         let value = position(progress)[2]
         return isVoyage ? String(format: "%.1f km", value) : "\(Int(value.rounded()).formatted()) m"

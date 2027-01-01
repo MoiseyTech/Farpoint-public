@@ -46,9 +46,9 @@ The [16 scenes](docs/images/inspirations.jpg) are original MapMaker illustration
 
 Names of mountains, cities and buildings only say what a picture was inspired by. The project has no connection to the owners of those places, and none of them endorses it. The buildings are simplified models, not photographs or plans.
 
-## AI-generated pictures (77 places)
+## AI-generated pictures (107 places)
 
-24 places were made with the image generator in OpenAI's Codex. 53 more, added in version 0.16.0, were supplied by the project's owner as finished pictures; the files' own metadata says they were made with OpenAI's image generator. All 77 are imagined scenes. They are not hand-painted and not photographs, although 15 of them look like photographs. `Tools/Daylight` made the other hours of the day from each picture. In version 0.17.0 the ground far from the trail was softened in five of them: Blue Horn, Silverhorn, Namsan, Hana Castle and Juniper. The prompts for the first 24 are in [docs/ATLAS.md](docs/ATLAS.md) and [docs/MOUNTAIN-PROMPTS.md](docs/MOUNTAIN-PROMPTS.md). The law on copyright in AI-generated pictures differs between countries, so the MIT licence covers them only as far as there are rights to give.
+24 places were made with the image generator in OpenAI's Codex. 83 more, 53 added in version 0.16.0 and 30 in version 0.21.0, were supplied by the project's owner as finished pictures; the files' own metadata says they were made with OpenAI's image generator. All 107 are imagined scenes. They are not hand-painted and not photographs, although some of them look like photographs. `Tools/Daylight` made the other hours of the day from each picture. In version 0.17.0 the ground far from the trail was softened in five of them: Blue Horn, Silverhorn, Namsan, Hana Castle and Juniper. The prompts for the first 24 are in [docs/ATLAS.md](docs/ATLAS.md) and [docs/MOUNTAIN-PROMPTS.md](docs/MOUNTAIN-PROMPTS.md). The law on copyright in AI-generated pictures differs between countries, so the MIT licence covers them only as far as there are rights to give.
 
 ## Sounds (3)
 

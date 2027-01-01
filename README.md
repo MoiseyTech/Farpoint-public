@@ -15,7 +15,7 @@ A quiet study timer for the Mac menu bar. You press once and study. Instead of a
 - **Room for a little more.** When the journey is over you can keep studying. The extra time counts up and has its own color in the statistics.
 - **The time is hidden** until you point at the picture.
 - **The goal is earned.** A journey can have 1 to 8 sessions, and only all of them together reach the end.
-- **Never quite the same.** 214 places in shuffled order, each journey at different hours of the day.
+- **Never quite the same.** 244 places in shuffled order, each journey at different hours of the day.
 - **Honest statistics.** What you planned next to what you studied, breaks, time lost after breaks, and a timeline with a card for every session and break. Any days you choose can be exported as text.
 - **Room for noticing.** A quick note or a count of phone touches, saved with the moment in the session.
 - **Light and private.** No account, no tracking and no network connection.
@@ -107,6 +107,6 @@ Want to change something or add a place? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence and credits
 
-The code and pictures are under the [MIT licence](LICENSE). Of the 214 places, 78 use open elevation data, including 20 fictional destinations. MapMaker models five fictional cities, 20 landmark walks, 18 wilderness journeys and 16 new landscapes and city scenes in code. The remaining 77 places were made with an AI image generator. The data providers ask to be credited, so keep [CREDITS.md](CREDITS.md) with any copy. `build.sh` also puts it inside the app.
+The code and pictures are under the [MIT licence](LICENSE). Of the 244 places, 78 use open elevation data, including 20 fictional destinations. MapMaker models five fictional cities, 20 landmark walks, 18 wilderness journeys and 16 new landscapes and city scenes in code. The remaining 107 places were made with an AI image generator. The data providers ask to be credited, so keep [CREDITS.md](CREDITS.md) with any copy. `build.sh` also puts it inside the app.
 
 The maps are illustrations. Do not use them for navigation.

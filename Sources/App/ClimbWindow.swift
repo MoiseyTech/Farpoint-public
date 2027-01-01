@@ -24,13 +24,14 @@ struct ClimbView: View {
                         .equatable()
                         .animation(.easeInOut(duration: 3), value: journey.progress)
                         .id(place.id)
-                    RadialGradient(colors: [.black.opacity(0.42), .clear], center: .topLeading,
+                    RadialGradient(colors: [.black.opacity(0.42), .clear], center: place.hasGoalInCorner ? .topTrailing : .topLeading,
                                    startRadius: 0, endRadius: 720 * unit)
                         .allowsHitTesting(false)
                     DragArea()
                     status(place, journey, unit)
-                        .padding(.leading, 64 * unit)
+                        .padding(.horizontal, 64 * unit)
                         .padding(.top, 58 * unit)
+                        .frame(maxWidth: .infinity, alignment: place.hasGoalInCorner ? .trailing : .leading)
                 }
                 if window.hovers && !PictureCard.isNeeded(model, window) {
                     HStack(spacing: 8) {
@@ -61,7 +62,7 @@ struct ClimbView: View {
     static let smallest = 760.0
 
     private func status(_ place: Place, _ journey: Journey, _ unit: Double) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: place.hasGoalInCorner ? .trailing : .leading, spacing: 0) {
             // The words let the mouse through to what moves the window.
             Group {
                 Text(state)

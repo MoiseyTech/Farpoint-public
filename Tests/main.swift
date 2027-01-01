@@ -147,12 +147,24 @@ check(referenceTrips.count == referenceIDs.count && referenceTrips.allSatisfy { 
     return !place.isVoyage && goal[2] > start[2] && steps.allSatisfy { abs($0[2]-$1[2]) < maxStep }
 }, "reference journeys follow continuous routes to the landing, peak or entrance")
 
-let morningIDs = Place.order.suffix(53)
+let morningIDs = Place.order.suffix(83).prefix(53)
 let morning = places.filter { morningIDs.contains($0.id) }
 check(morningIDs.first == "amberfold" && morning.filter(\.isVoyage).count == 7 && morning.allSatisfy { place in
     guard let start = place.trail.first, let goal = place.trail.last, goal[1] < 0.45, !crossesItself(place.trail) else { return false }
     return goal[2] > start[2] && zip(place.trail, place.trail.dropFirst()).allSatisfy { $0[2] <= $1[2] }
 }, "morning landscapes lead to their goal without crossing themselves")
+
+let longIDs = Place.order.suffix(30)
+let longWays = places.filter { longIDs.contains($0.id) }
+check(longIDs.first == "atlasgranary" && longWays.filter(\.isVoyage).count == 16 && longWays.allSatisfy { place in
+    !crossesItself(place.trail) && zip(place.trail, place.trail.dropFirst()).allSatisfy { $0[2] <= $1[2] }
+}, "the long journeys advance all the way without crossing themselves")
+check(longWays.filter { place in place.isVoyage && !(0...10).contains { place.sails(at: Double($0) / 10) } }.count == 6,
+      "a walk told in kilometres never turns into a ship")
+
+check(Set(places.filter(\.hasGoalInCorner).map(\.id)) == [
+    "rosequartz", "driftfir", "opalpine", "lemonbluff", "silkdunes", "cinderbeacon", "apricotvalley", "splitcrown"],
+      "the state of the session makes room for a goal in its corner")
 
 let heights = ["matterhorn": 4478, "fuji": 3776, "everest": 8849, "k2": 8611, "hermon": 2814]
 check(places.allSatisfy { heights[$0.id] == nil || "\(heights[$0.id]!.formatted()) m" == $0.distance(at: 1) }, "summits have their official heights")
@@ -207,10 +219,17 @@ old.advance(to: 40)
 var gone = try JSONDecoder().decode(Journey.self, from: Data(#"{"number":6,"segments":2,"steps":9}"#.utf8))
 gone.preparePlaces()
 check(gone.placeID == "elnido" && gone.steps == 9 && gone.placesReached.count == 6, "an old save at a place that was taken out goes on at the next one")
-check(Place.order.count == 214 && Place.retired.isDisjoint(with: Place.order), "places that were taken out never come up")
+check(Place.order.count == 244 && Place.retired.isDisjoint(with: Place.order), "places that were taken out never come up")
 let mixedTrip = places.first { $0.id == "kotor" }!
 check(mixedTrip.sails(at: 0.2) && !mixedTrip.sails(at: 0.8) && !crossesItself(mixedTrip.trail), "the way to Kotor sails first and then walks up the mountain")
-check(places.filter(\.isVoyage).filter { $0.id != "kotor" }.allSatisfy { $0.sails(at: 1) }, "every other voyage sails all the way")
+for id in ["copperpassage", "jadewindow", "cinderbeacon"] {
+    let way = places.first { $0.id == id }!
+    check(way.sails(at: 0) && way.sails(at: 0.3) && !way.sails(at: 0.7) && !way.sails(at: 1), "\(id) sails first and then walks")
+}
+let toSea = places.first { $0.id == "windmilltosea" }!
+check(!toSea.sails(at: 0) && !toSea.sails(at: 0.6) && toSea.sails(at: 0.7) && toSea.sails(at: 1), "the way from the windmill walks first and then sails")
+check(places.filter { $0.isVoyage && $0.landing == nil && $0.boarding == nil }.allSatisfy { $0.sails(at: 0) && $0.sails(at: 1) },
+      "every other voyage sails all the way")
 let fresh = old.forNextSession(segments: 2)
 check(!Place.original.contains(fresh.placeID), "the first new destination on upgrade is an illustration")
 var resumed = try JSONDecoder().decode(Journey.self, from: JSONEncoder().encode(fresh))

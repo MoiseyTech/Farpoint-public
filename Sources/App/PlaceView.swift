@@ -189,8 +189,8 @@ private struct TrailView: View, Animatable {
             // Resting between two stops gets a label of its own.
             let between = isResting && abs(progress * Double(segments) - (progress * Double(segments)).rounded()) > 0.001
             // The names that matter most come first. A name that would cover one of them stays out.
-            // The state of the session stands in the upper left corner.
-            var taken = [CGRect(x: 0, y: 0, width: 470 * unit, height: 275 * unit)]
+            // The state of the session stands in an upper corner.
+            var taken = [CGRect(x: place.hasGoalInCorner ? size.width - 470 * unit : 0, y: 0, width: 470 * unit, height: (place.hasGoalInCorner ? 300 : 275) * unit)]
             let order = (between ? [-1] : []) + [Int((progress * Double(segments)).rounded()), segments, next, 0]
             let stops = Array(0...segments) + (between ? [-1] : [])
             for stop in stops.sorted(by: { (order.firstIndex(of: $0) ?? 9, $0) < (order.firstIndex(of: $1) ?? 9, $1) }) {

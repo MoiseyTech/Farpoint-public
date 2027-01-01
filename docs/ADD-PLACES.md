@@ -103,11 +103,11 @@ I made five pictures of one view in different light: [folder]/0.png (night), 1.p
 
 Steps:
 1. Look at all five pictures. Check that nothing moves between them, and tell me if something does.
-2. Choose 5 to 10 points along the natural way in the picture, from the start at the bottom to the goal. x and y go from 0 to 1, y goes down, and every value stays between 0.03 and 0.97. If the picture is not 16:9, its edges will be cropped, so measure on the cropped picture.
+2. Choose 5 to 10 points along the natural way in the picture, from the start at the bottom to the goal. x and y go from 0 to 1, y goes down, and every value stays between 0.02 and 0.98. If the picture is not 16:9, its edges will be cropped, so measure on the cropped picture.
 3. Build the tool: swiftc -swift-version 5 Tools/AddPlace/main.swift -o build/add-place
 4. Run: build/add-place Resources/Places <id> "[name]" "[region]" climb "<x,y x,y ...>" <start metres> <end metres> [folder]/0.png [folder]/1.png [folder]/2.png [folder]/3.png [folder]/4.png
    Put `|` after a point to mark a stop. With two of them, the stops fall exactly at one third and two thirds of the way.
-   Use "voyage" and kilometres instead for a way over water. The id is short, in small English letters.
+   Use "voyage" and kilometres instead for a way over water, or "walk" and kilometres for a walk that does not lead up. Put `^` after the point at the shore when a voyage goes on by foot, or a walk goes on by ship. The id is short, in small English letters.
 5. Add the id to the END of Place.order in Sources/Core/Journey.swift. Do not reorder the existing ones, because saved progress counts along that list.
 6. Run ./build.sh. It runs the tests and builds the app.
 7. Draw the trail over the picture and look at it. It must follow the way and end exactly at the goal. To change the points, delete only the six files you just added and run step 4 again.
